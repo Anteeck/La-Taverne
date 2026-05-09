@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "La Taverne",
+    "slug": "la-taverne",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "lataverne",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#1a1410",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.lataverne.app"
+    },
+    "android": {
+      "package": "com.lataverne.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1a1410"
+      }
+    },
+    "plugins": []
+  }
+}
