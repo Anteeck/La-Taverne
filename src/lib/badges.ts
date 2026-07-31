@@ -1,0 +1,84 @@
+export const BEER_BADGE_IMAGES: Record<string, any> = {
+  badge1_beer:  require('../../assets/badges_beer/badge1_beer.png'),
+  badge2_beer:  require('../../assets/badges_beer/badge2_beer.png'),
+  badge3_beer:  require('../../assets/badges_beer/badge3_beer.png'),
+  badge4_beer:  require('../../assets/badges_beer/badge4_beer.png'),
+  badge5_beer:  require('../../assets/badges_beer/badge5_beer.png'),
+  badge8_beer:  require('../../assets/badges_beer/badge8_beer.png'),
+  badge9_beer:  require('../../assets/badges_beer/badge9_beer.png'),
+  badge10_beer: require('../../assets/badges_beer/badge10_beer.png'),
+  badge_all_beer: require('../../assets/badges_beer/badge_all.png'),
+};
+
+export const RUM_BADGE_IMAGES: Record<string, any> = {
+  badge1_rum:  require('../../assets/badges_rums/badge1_rum.png'),
+  badge2_rum:  require('../../assets/badges_rums/badge2_rum.png'),
+  badge3_rum:  require('../../assets/badges_rums/badge3_rum.png'),
+  badge4_rum:  require('../../assets/badges_rums/badge4_rum.png'),
+  badge5_rum:  require('../../assets/badges_rums/badge5_rum.png'),
+  badge6_rum:  require('../../assets/badges_rums/badge6_rum.png'),
+  badge7_rum:  require('../../assets/badges_rums/badge7_rum.png'),
+  badge8_rum:  require('../../assets/badges_rums/badge8_rum.png'),
+  badge9_rum:  require('../../assets/badges_rums/badge9_rum.png'),
+  badge10_rum: require('../../assets/badges_rums/badge10_rum.png'),
+  badge_all_rum: require('../../assets/badges_rums/badge_all.png'),
+};
+
+export const WHISKY_BADGE_IMAGES: Record<string, any> = {
+  badge1_whisky:  require('../../assets/badges_whisky/badge1_whisky.png'),
+  badge2_whisky:  require('../../assets/badges_whisky/badge2_whisky.png'),
+  badge3_whisky:  require('../../assets/badges_whisky/badge3_whisky.png'),
+  badge4_whisky:  require('../../assets/badges_whisky/badge4_whisky.png'),
+  badge5_whisky:  require('../../assets/badges_whisky/badge5_whisky.png'),
+  badge6_whisky:  require('../../assets/badges_whisky/badge6_whisky.png'),
+  badge7_whisky:  require('../../assets/badges_whisky/badge7_whisky.png'),
+  badge8_whisky:  require('../../assets/badges_whisky/badge8_whisky.png'),
+  badge9_whisky:  require('../../assets/badges_whisky/badge9_whisky.png'),
+  badge10_whisky: require('../../assets/badges_whisky/badge10_whisky.png'),
+  badge11_whisky: require('../../assets/badges_whisky/badge11_whisky.png'),
+  badge_all_whisky: require('../../assets/badges_whisky/badge_all.png'),
+};
+
+export const COUNTRY_BADGE_IMAGES: Record<string, any> = {
+  // France – Bière
+  badge6_beer: require('../../assets/badges_beer/France/badge6_beer.png'),
+  badge7_beer: require('../../assets/badges_beer/France/badge7_beer.png'),
+  // Belgique – Bière
+  badge11_beer_belge: require('../../assets/badges_beer/Belgique/Badge11_beer_belge.png'),
+  badge12_beer_belge: require('../../assets/badges_beer/Belgique/Badge12_beer_belge.png'),
+};
+
+const ALL_BADGE_IMAGES: Record<string, any> = {
+  ...BEER_BADGE_IMAGES,
+  ...WHISKY_BADGE_IMAGES,
+  ...RUM_BADGE_IMAGES,
+  ...COUNTRY_BADGE_IMAGES,
+};
+
+export function getBadgeImage(icon: string): any | null {
+  return ALL_BADGE_IMAGES[icon] ?? null;
+}
+
+export function getBadgeImagesByWorld(worldSlug: string): Record<string, any> {
+  if (worldSlug === 'whisky') return WHISKY_BADGE_IMAGES;
+  if (worldSlug === 'rum') return RUM_BADGE_IMAGES;
+  return BEER_BADGE_IMAGES;
+}
+
+const COUNTRY_BADGE_META: Record<string, { country: string; world: string }> = {
+  badge6_beer:        { country: 'France',   world: 'beer' },
+  badge7_beer:        { country: 'France',   world: 'beer' },
+  badge11_beer_belge: { country: 'Belgique', world: 'beer' },
+  badge12_beer_belge: { country: 'Belgique', world: 'beer' },
+};
+
+export function getCountryBadgesForWorld(worldSlug: string, userCountry: string | null): Record<string, any> {
+  if (!userCountry) return {};
+  const result: Record<string, any> = {};
+  for (const [key, meta] of Object.entries(COUNTRY_BADGE_META)) {
+    if (meta.world === worldSlug && meta.country === userCountry) {
+      result[key] = COUNTRY_BADGE_IMAGES[key];
+    }
+  }
+  return result;
+}

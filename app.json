@@ -1,0 +1,84 @@
+{
+  "expo": {
+    "name": "taverne-fresh",
+    "slug": "taverne-fresh",
+    "scheme": "lataverne",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/App_icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/LaTaverne_loading.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0A0600"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSCameraUsageDescription": "La Taverne a besoin de ta caméra pour prendre ta photo de profil.",
+        "NSPhotoLibraryUsageDescription": "La Taverne a besoin d'accéder à tes photos."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/App_icon.png",
+        "backgroundColor": "#ffffff"
+      },
+      "backgroundColor": "#0A0600",
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "package": "com.anonymous.tavernefresh"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/LaTaverne_loading.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#0A0600"
+        }
+      ],
+      "expo-dev-client",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "La Taverne a besoin de ta caméra pour prendre ta photo de profil.",
+          "photosPermission": "La Taverne a besoin d'accéder à tes photos."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "La Taverne a besoin de ta caméra pour scanner les codes-barres."
+        }
+      ],
+      "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/App_icon.png",
+          "color": "#C8A96E"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6ff17643-9414-4b98-a948-eed8a37756b5"
+      }
+    }
+  }
+}
