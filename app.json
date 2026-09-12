@@ -1,0 +1,123 @@
+{
+  "expo": {
+    "name": "La Taverne",
+    "slug": "taverne-fresh",
+    "scheme": "lataverne",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/La_Taverne_Icon_1024.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/LaTaverne_loading.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0A0600"
+    },
+    "ios": {
+      "bundleIdentifier": "com.anteck.lataverne",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIRequiresFullScreen": true,
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "NSCameraUsageDescription": "La Taverne a besoin de ta caméra pour prendre ta photo de profil.",
+        "NSPhotoLibraryUsageDescription": "La Taverne a besoin d'accéder à tes photos.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "fr",
+        "CFBundleLocalizations": [
+          "fr",
+          "en",
+          "nl",
+          "de",
+          "es",
+          "it",
+          "pt",
+          "pl",
+          "sv",
+          "da",
+          "fi",
+          "no",
+          "cs",
+          "hu",
+          "ro",
+          "ru"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/La_Taverne_Icon_foreground.png",
+        "backgroundColor": "#0A0600"
+      },
+      "backgroundColor": "#0A0600",
+      "edgeToEdgeEnabled": true,
+      "softwareKeyboardLayoutMode": "resize",
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "package": "com.anteck.lataverne"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/LaTaverne_loading.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#0A0600"
+        }
+      ],
+      "expo-dev-client",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "La Taverne a besoin de ta caméra pour prendre ta photo de profil.",
+          "photosPermission": "La Taverne a besoin d'accéder à tes photos."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "La Taverne a besoin de ta caméra pour scanner les codes-barres."
+        }
+      ],
+      "expo-audio",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/La_Taverne_Icon_1024.png",
+          "color": "#C8A96E"
+        }
+      ],
+      "expo-apple-authentication",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.292126673701-o4aqd2dbkr29ea3ccmnuht1s0v60md82"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "15.5"
+          }
+        }
+      ],
+      "./plugins/withNoSplitScreen.js",
+      "@sentry/react-native"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6ff17643-9414-4b98-a948-eed8a37756b5"
+      }
+    }
+  }
+}
