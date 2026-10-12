@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<!-- This site is hosted on Netlify. Anyone can build and deploy a site
+     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=f4570834-7451-4d0d-943f-9e6e42c8732b
+     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Politique de Confidentialité — La Taverne</title>
+<style>
+  :root {
+    --bg: #F9F3E8;
+    --bg-card: #F0E8D5;
+    --text: #1A0E04;
+    --text-muted: #6B5A3E;
+    --gold: #A07830;
+    --gold-light: #C8A96E;
+    --border: #D4B882;
+    --accent-bg: #EDE0C4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0D0A05;
+      --bg-card: #1A0E04;
+      --text: #F5ECD7;
+      --text-muted: #9A8060;
+      --gold: #C8A96E;
+      --gold-light: #D4B882;
+      --border: #3A2A14;
+      --accent-bg: #1E1408;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 40px 20px 80px;
+  }
+
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .logo-icon { font-size: 28px; }
+
+  .app-name {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 26px;
+    font-weight: bold;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+
+  h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 22px;
+    font-weight: normal;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+
+  .date { font-size: 13px; color: var(--text-muted); }
+
+  .intro-box {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin-bottom: 40px;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  section { margin-bottom: 36px; }
+
+  h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 17px;
+    font-weight: bold;
+    color: var(--gold);
+    margin-bottom: 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--bg);
+    font-size: 12px;
+    font-family: system-ui, sans-serif;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+
+  p { margin-bottom: 10px; }
+
+  ul { padding-left: 0; list-style: none; margin-bottom: 10px; }
+
+  ul li { padding: 4px 0 4px 20px; position: relative; color: var(--text); }
+
+  ul li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--gold);
+    font-size: 12px;
+    top: 6px;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+
+  .card-title { font-weight: 600; color: var(--gold); margin-bottom: 6px; font-size: 14px; }
+
+  .card p, .card ul { font-size: 14px; }
+
+  .card-meta { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  .tag {
+    background: var(--accent-bg);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .contact-box {
+    background: var(--accent-bg);
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    padding: 20px 24px;
+    text-align: center;
+  }
+
+  .contact-box a { color: var(--gold); text-decoration: none; font-weight: 600; }
+  .contact-box a:hover { text-decoration: underline; }
+
+  strong { color: var(--text); }
+
+  nav.legal-nav {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 18px;
+    font-size: 13px;
+  }
+  nav.legal-nav a { color: var(--gold); text-decoration: none; }
+  nav.legal-nav a:hover { text-decoration: underline; }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo-line">
+      <span class="logo-icon">🍺</span>
+      <span class="app-name">LA TAVERNE</span>
+      <span class="logo-icon">🥃</span>
+    </div>
+    <h1>Politique de Confidentialité</h1>
+    <p class="date">Dernière mise à jour : 31 août 2026</p>
+  </header>
+
+  <div class="intro-box">
+    Cette politique de confidentialité décrit comment <strong>La Taverne</strong> collecte, utilise et protège tes données personnelles lorsque tu utilises notre application mobile. En utilisant l'application, tu acceptes les pratiques décrites ci-dessous.
+  </div>
+
+  <section>
+    <h2><span class="num">1</span> Qui sommes-nous ?</h2>
+    <p><strong>La Taverne</strong> est une application mobile permettant de découvrir, noter et collectionner des bières, whiskys et rhums du monde entier. L'application est développée et exploitée par Anteck.</p>
+    <p>Contact : <a href="mailto:app.lataverne@gmail.com" style="color: var(--gold);">app.lataverne@gmail.com</a></p>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span> Données collectées</h2>
+    <p>Lors de ton utilisation de l'application, nous collectons les données suivantes :</p>
+
+    <div class="card">
+      <div class="card-title">Compte et profil</div>
+      <ul>
+        <li>Adresse e-mail (pour la création de compte et l'authentification)</li>
+        <li>Méthode de connexion — inscription par e-mail/mot de passe, ou via ton compte Google ou Apple si tu choisis cette option</li>
+        <li>Pseudo (nom d'affichage dans la communauté)</li>
+        <li>Photo de profil (avatar choisi ou importé)</li>
+        <li>Pays d'origine</li>
+        <li>Date de naissance (pour la vérification de l'âge légal)</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Activité dans l'application</div>
+      <ul>
+        <li>Notes et commentaires sur les boissons</li>
+        <li>Photos personnelles de boissons ajoutées à ta collection — ces photos sont <strong>strictement privées</strong> et ne sont jamais visibles publiquement, sauf si une fonctionnalité de partage est ajoutée dans une future version avec ton consentement explicite</li>
+        <li>Badges et quêtes obtenus</li>
+        <li>Historique de connexion (jours d'utilisation)</li>
+        <li>Monde(s) choisi(s) (bière, whisky, rhum)</li>
+        <li>Code-barres scanné lors de l'ajout rapide d'une boisson (voir section 4, Open Food Facts)</li>
+        <li>Messages envoyés via le formulaire de contact — sujet, message, pièce jointe éventuelle, et informations sur une boisson à ajouter si tu utilises la rubrique "Boisson non trouvée ?"</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Données techniques</div>
+      <ul>
+        <li>Token de notification push — utilisé uniquement pour t'envoyer des notifications liées à l'application (nouveaux badges obtenus, mises à jour de ta collection, nouveautés importantes). Aucune notification à caractère publicitaire ou incitant à la consommation n'est envoyée.</li>
+        <li>Langue et préférences de l'application</li>
+        <li>Statut et historique d'abonnement, si tu souscris à une fonctionnalité premium (voir section 4, RevenueCat)</li>
+      </ul>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span> Utilisation des données</h2>
+    <p>Tes données sont utilisées pour :</p>
+    <ul>
+      <li>Créer et gérer ton compte utilisateur</li>
+      <li>Afficher ta collection et tes statistiques personnelles</li>
+      <li>Partager tes avis avec la communauté (pseudo + note + commentaire)</li>
+      <li>T'envoyer des notifications liées à l'application (nouveaux badges, mises à jour)</li>
+      <li>Améliorer les fonctionnalités de l'application</li>
+      <li>Assurer la sécurité et prévenir les abus (signalements de commentaires)</li>
+    </ul>
+    <p>Nous ne vendons ni ne louons tes données personnelles à des tiers.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span> Services tiers</h2>
+    <p>L'application utilise les services tiers suivants qui peuvent traiter tes données :</p>
+
+    <div class="card">
+      <div class="card-title">Supabase</div>
+      <p>Base de données et stockage des fichiers (photos de profil, photos de boissons). Les données sont hébergées sur des serveurs sécurisés.</p>
+      <p class="card-meta">Politique : supabase.com/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Connexion avec Google ou Apple</div>
+      <p>En plus de la création de compte classique par e-mail, tu peux te connecter avec ton compte Google ou Apple. Si tu choisis cette option, ce service partage avec nous — via Supabase Auth — ton nom et l'adresse e-mail associés à ton compte, afin de créer ou de retrouver ton profil La Taverne. Nous ne recevons jamais ton mot de passe Google ou Apple.</p>
+      <p class="card-meta">Politiques : policies.google.com/privacy · apple.com/legal/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Anthropic Claude & Tavily</div>
+      <p>Utilisés pour la recherche intelligente de boissons par nom (phonétique, partiel, ou en cas de faute de frappe). La requête est traitée côté serveur — aucune clé de ces services n'est présente dans l'application : Tavily effectue une recherche web sur le nom fourni, puis Claude (Anthropic) analyse les résultats pour identifier la boisson réelle. Aucune donnée personnelle identifiable n'est transmise, uniquement le texte de recherche saisi.</p>
+      <p style="margin-top: 8px;">Ces services ne sont pas utilisés comme assistant conversationnel. Ils servent uniquement à identifier des bières, whiskys et rhums réels malgré une faute de frappe ou un nom incomplet. Lorsqu'une boisson authentique est sélectionnée par l'utilisateur et qu'elle n'existe pas encore dans La Taverne, cette seule référence peut être ajoutée au catalogue partagé. Ils ne créent jamais de boissons fictives.</p>
+      <p class="card-meta">Politiques : anthropic.com/legal/privacy · tavily.com/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Open Food Facts</div>
+      <p>Lorsque tu scannes le code-barres d'une boisson pour l'ajouter rapidement, ce numéro est envoyé à la base de données publique et collaborative Open Food Facts afin d'identifier automatiquement le produit. Aucune photo ni aucune donnée personnelle n'est transmise — uniquement le code-barres scanné.</p>
+      <p class="card-meta">Politique : world.openfoodfacts.org/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">RevenueCat</div>
+      <p>Utilisé pour gérer tes achats et abonnements dans l'application (déblocage de fonctionnalités premium). RevenueCat traite ton identifiant utilisateur et l'historique de tes achats afin de synchroniser ton statut d'abonnement entre tes appareils. Il ne reçoit jamais tes coordonnées bancaires — celles-ci sont traitées directement par l'App Store ou le Google Play Store.</p>
+      <p class="card-meta">Politique : revenuecat.com/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Notifications push</div>
+      <p>Les notifications sont envoyées via le service push d'Expo, qui les achemine ensuite vers Apple Push Notification Service (APNs) pour iOS et Firebase Cloud Messaging pour Android. Ton token de notification est utilisé uniquement pour t'envoyer des notifications.</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Expo</div>
+      <p>Framework de développement utilisé pour construire l'application. Expo peut collecter des données techniques anonymes pour le fonctionnement de ses services (notifications, mises à jour).</p>
+      <p class="card-meta">Politique : expo.dev/privacy</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">5</span> Données partagées avec la communauté</h2>
+    <p>Les informations suivantes sont <strong>visibles par les autres utilisateurs</strong> de l'application :</p>
+    <div class="tag-row">
+      <span class="tag">Pseudo</span>
+      <span class="tag">Notes sur les boissons</span>
+      <span class="tag">Commentaires</span>
+    </div>
+    <p style="margin-top: 14px;">Ton adresse e-mail, ta date de naissance et tes photos personnelles de boissons ne sont <strong>jamais partagées</strong> avec d'autres utilisateurs.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">6</span> Âge minimum et mineurs</h2>
+    <p><strong>La Taverne est exclusivement réservée aux personnes majeures</strong> selon la législation en vigueur dans leur pays de résidence (18 ans en France et dans la majorité des pays).</p>
+    <p>Nous collectons la date de naissance afin de vérifier cet âge minimum lors de l'inscription. Nous ne collectons pas sciemment de données personnelles concernant des mineurs. Si nous apprenons qu'un compte appartient à un mineur, nous procéderons à sa suppression immédiate.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">7</span> Stockage local sur l'appareil</h2>
+    <p>L'application stocke certaines données directement sur ton appareil pour assurer son bon fonctionnement :</p>
+    <ul>
+      <li><strong>Session de connexion</strong> — conservée de manière sécurisée via Expo SecureStore pour maintenir ta connexion entre les sessions</li>
+      <li><strong>Préférences</strong> — langue choisie, pays, paramètres d'affichage stockés localement</li>
+      <li><strong>État de l'onboarding</strong> — mémorisation des étapes du didacticiel complétées</li>
+    </ul>
+    <p>Ces données restent sur ton appareil et peuvent être effacées en désinstallant l'application.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">8</span> Conservation des données</h2>
+    <p>Tes données sont conservées tant que ton compte est actif. En cas de suppression de ton compte :</p>
+    <ul>
+      <li>Toutes tes données personnelles (email, pseudo, avatar, date de naissance) sont supprimées dans un délai de 30 jours</li>
+      <li>Tes notes chiffrées (ex. : 4/5) peuvent être conservées de manière <strong>totalement anonyme</strong> pour maintenir les moyennes communautaires des boissons — aucun lien avec ton identité n'est conservé</li>
+      <li>Tes commentaires et photos personnelles sont définitivement et intégralement supprimés</li>
+      <li>Les données de stockage local sont supprimées à la désinstallation de l'application</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">9</span> Tes droits (RGPD)</h2>
+    <p>Conformément au Règlement Général sur la Protection des Données (RGPD), tu disposes des droits suivants :</p>
+    <div class="card">
+      <ul>
+        <li><strong>Droit d'accès</strong> — consulter toutes les données que nous détenons sur toi</li>
+        <li><strong>Droit de rectification</strong> — corriger des informations inexactes</li>
+        <li><strong>Droit à l'effacement</strong> — supprimer ton compte et toutes tes données</li>
+        <li><strong>Droit à la portabilité</strong> — recevoir tes données dans un format structuré</li>
+        <li><strong>Droit d'opposition</strong> — t'opposer à certains traitements de tes données</li>
+      </ul>
+    </div>
+    <p>Pour exercer ces droits, contacte-nous à l'adresse indiquée en section 11.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">10</span> Sécurité</h2>
+    <p>Nous mettons en œuvre des mesures techniques et organisationnelles pour protéger tes données :</p>
+    <ul>
+      <li>Authentification sécurisée via Supabase Auth (email/mot de passe, Google ou Apple)</li>
+      <li>Données chiffrées en transit (HTTPS/TLS)</li>
+      <li>Accès aux données restreint à l'utilisateur concerné</li>
+      <li>Stockage des photos dans un bucket privé Supabase</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="num">11</span> Contact</h2>
+    <div class="contact-box">
+      <p style="margin-bottom: 8px;">Pour toute question relative à ta vie privée ou pour exercer tes droits, contacte-nous :</p>
+      <a href="mailto:app.lataverne@gmail.com">app.lataverne@gmail.com</a>
+      <p style="margin-top: 12px; font-size: 13px; color: var(--text-muted);">Nous nous engageons à répondre dans un délai de 30 jours.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>La Taverne · Politique de confidentialité · Version 1.2 · 2026</p>
+    <p style="margin-top: 4px;">Cette politique peut être mise à jour. La date de révision figure en haut du document.</p>
+    <nav class="legal-nav">
+      <a href="cgu.html">Conditions Générales d'Utilisation</a>
+      <a href="mentions-legales.html">Mentions légales</a>
+    </nav>
+  </footer>
+</div>
+
+</body>
+</html>

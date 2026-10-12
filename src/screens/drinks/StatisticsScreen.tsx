@@ -1,8 +1,9 @@
 ﻿import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ImageBackground,
+  View, StyleSheet, TouchableOpacity, ImageBackground,
   ScrollView, ActivityIndicator, Platform, PanResponder, TextInput,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useFocusEffect } from '@react-navigation/native';
@@ -422,7 +423,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
       text: `${t('tourStatsFilterPart1')} ${t('countryWord')} ${t('tourStatsFilterPart2')} ${t('continentWord')} ${t('tourStatsFilterPart3')}`,
       tooltipPlacement: 'bottom',
       spotlightOffsetY: 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     {
       key: 'statsChart',
@@ -430,7 +431,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
       text: t('tourStatsListText'),
       tooltipPlacement: 'auto',
       spotlightOffsetY: Platform.OS === 'android' ? 0 : 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3),
+      textSize: moderateScale(13, 0.3),
     },
     {
       key: 'statsTopFlop',
@@ -440,7 +441,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
       tooltipPlacement: 'top',
       tooltipY: Platform.OS === 'android' ? 120 : undefined,
       spotlightOffsetY: 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
@@ -484,9 +485,9 @@ export default function StatisticsScreen({ navigation, route }: Props) {
             <ActivityIndicator color={theme.primary} style={{ marginTop: 40 }} />
           ) : loadError ? (
             <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
-              <Text style={{ color: theme.textMuted, fontSize: 14, textAlign: 'center' }}>{t('statsLoadError')}</Text>
+              <Text style={{ color: theme.textMuted, fontSize: moderateScale(14, 0.3), textAlign: 'center' }}>{t('statsLoadError')}</Text>
               <TouchableOpacity onPress={() => { setLoadError(false); fetchData(); }} style={{ backgroundColor: theme.secondary, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 32 }}>
-                <Text style={{ color: '#1A0E05', fontSize: 15, fontWeight: 'bold' }}>{t('retryBtn')}</Text>
+                <Text style={{ color: '#1A0E05', fontSize: moderateScale(15, 0.3), fontWeight: 'bold' }}>{t('retryBtn')}</Text>
               </TouchableOpacity>
             </View>
           ) : rows.length === 0 ? (
@@ -553,7 +554,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
                   </TouchableOpacity>
                 </View>
                 <View style={{ position: 'absolute', left: 0, right: 0, transform: [{ translateX: scale(-10) }] }} pointerEvents="none">
-                  <Text style={[st.sectionTitle, { color: theme.primary, textAlign: 'center', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3) }]}>
+                  <Text style={[st.sectionTitle, { color: theme.primary, textAlign: 'center', fontSize: moderateScale(12, 0.3) }]}>
                     {topMode === 'best' ? t('topLabel') : t('flopLabel')} {tabLabel(activeTab)}
                   </Text>
                 </View>
@@ -574,7 +575,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
               </View>
               {worldLoading && <ActivityIndicator color={theme.primary} style={{ marginBottom: 8 }} />}
               {worldLoadError && !worldLoading && (
-                <Text style={{ color: theme.textMuted, fontSize: 12, textAlign: 'center', marginBottom: 8 }}>{t('worldStatsLoadError')} <Text style={{ color: theme.primary }} onPress={() => { setWorldLoadError(false); fetchWorldData(); }}>{t('retryBtn')}</Text></Text>
+                <Text style={{ color: theme.textMuted, fontSize: moderateScale(12, 0.3), textAlign: 'center', marginBottom: 8 }}>{t('worldStatsLoadError')} <Text style={{ color: theme.primary }} onPress={() => { setWorldLoadError(false); fetchWorldData(); }}>{t('retryBtn')}</Text></Text>
               )}
               <View style={[st.card, { backgroundColor: card, borderColor: border }]}>
                 {topStats.map((item, i) => (
@@ -620,7 +621,7 @@ export default function StatisticsScreen({ navigation, route }: Props) {
               <TouchableOpacity onPress={() => { setSelectedLabel(null); setTypeSearch(''); }} style={st.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
                 <Text style={[st.backText, { color: theme.primary }]}>←</Text>
               </TouchableOpacity>
-              <Text style={[st.sectionTitle, { color: theme.primary, flex: 1, textAlign: 'center', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(15, 0.3) }]} numberOfLines={1}>
+              <Text style={[st.sectionTitle, { color: theme.primary, flex: 1, textAlign: 'center', fontSize: moderateScale(15, 0.3) }]} numberOfLines={1}>
                 {activeTab === 'country' ? `${COUNTRY_FLAGS[selectedLabel] ?? '🌍'} ` : ''}
                 {activeTab === 'country' ? translateCountry(selectedLabel, lang) : translateRegionLabel(selectedLabel, t)}
               </Text>
@@ -667,16 +668,16 @@ export default function StatisticsScreen({ navigation, route }: Props) {
                 <View style={[st.card, { backgroundColor: card, borderColor: border }]}>
                   {drillDrinks.map((item, i) => (
                     <View key={item.drinkId ?? `${item.name}-${i}`} style={[{ paddingVertical: i < 3 ? 14 : 10, flexDirection: 'row', alignItems: 'center', gap: 8 }, i < drillDrinks.length - 1 && { borderBottomWidth: 1, borderBottomColor: border }]}>
-                      <Text style={{ fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold', color: theme.primary, minWidth: 28 }}>{i + 1}#</Text>
+                      <Text style={{ fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold', color: theme.primary, minWidth: 28 }}>{i + 1}#</Text>
                       {i < 3 ? (
                         <View style={{ flex: 1, alignItems: 'center' }}>
-                          <Text style={{ fontSize: Platform.OS === 'android' ? moderateScale(i === 0 ? 16 : 13, 0.3) : moderateScale(i === 0 ? 20 : 16, 0.3), fontFamily: 'Cinzel-Bold', color: theme.text, textAlign: 'center' }} numberOfLines={1}>{item.name}</Text>
-                          {(item.brewery || item.brand) ? <Text style={{ fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(9, 0.3), color: theme.textMuted, marginTop: 3, textAlign: 'center' }} numberOfLines={1}>{stripGenericProducerPrefix(item.brewery || item.brand)}</Text> : null}
+                          <Text style={{ fontSize: moderateScale(i === 0 ? 20 : 16, 0.3), fontFamily: 'Cinzel-Bold', color: theme.text, textAlign: 'center' }} numberOfLines={1}>{item.name}</Text>
+                          {(item.brewery || item.brand) ? <Text style={{ fontSize: moderateScale(9, 0.3), color: theme.textMuted, marginTop: 3, textAlign: 'center' }} numberOfLines={1}>{stripGenericProducerPrefix(item.brewery || item.brand)}</Text> : null}
                         </View>
                       ) : (
                         <>
                           <Text style={[st.topName, { color: theme.text, flex: 1 }]} numberOfLines={1}>{item.name}</Text>
-                          {(item.brewery || item.brand) ? <Text style={{ fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(9, 0.3), color: theme.textMuted, flexShrink: 1 }} numberOfLines={1}>{stripGenericProducerPrefix(item.brewery || item.brand)}</Text> : null}
+                          {(item.brewery || item.brand) ? <Text style={{ fontSize: moderateScale(9, 0.3), color: theme.textMuted, flexShrink: 1 }} numberOfLines={1}>{stripGenericProducerPrefix(item.brewery || item.brand)}</Text> : null}
                         </>
                       )}
                       <Text style={[st.topCount, { color: theme.text }]}>{item.rating.toFixed(1)}★</Text>
@@ -708,35 +709,35 @@ const st = StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 40 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   backBtn: { padding: 4 },
-  backText: { fontSize: Platform.OS === 'android' ? moderateScale(18, 0.3) : moderateScale(22, 0.3) },
+  backText: { fontSize: moderateScale(22, 0.3) },
   helpBtn: { width: scale(30), height: scale(30), borderRadius: scale(15), borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  helpBtnText: { fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3), fontWeight: 'bold', lineHeight: 20 },
-  title: { fontSize: Platform.OS === 'android' ? moderateScale(16, 0.3) : moderateScale(22, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 2, marginBottom: 2 },
-  subtitle: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel', textAlign: 'center', marginBottom: 14 },
-  empty: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), textAlign: 'center', marginTop: 40, fontStyle: 'italic' },
+  helpBtnText: { fontSize: moderateScale(16, 0.3), fontWeight: 'bold', lineHeight: 20 },
+  title: { fontSize: moderateScale(22, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 2, marginBottom: 2 },
+  subtitle: { fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel', textAlign: 'center', marginBottom: 14 },
+  empty: { fontSize: moderateScale(13, 0.3), textAlign: 'center', marginTop: 40, fontStyle: 'italic' },
 
   tabsRow: { flexDirection: 'row', borderBottomWidth: 1, marginBottom: 16 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabText: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel', fontWeight: '600' },
+  tabText: { fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel', fontWeight: '600' },
 
   card: { borderRadius: 14, borderWidth: 1, padding: 16, marginBottom: 16 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 },
-  listFlag: { fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(18, 0.3), width: Platform.OS === 'android' ? scale(18) : scale(28) },
-  listName: { flex: 1, fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel' },
-  listCount: { fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold' },
+  listFlag: { fontSize: moderateScale(18, 0.3), width: scale(28) },
+  listName: { flex: 1, fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel' },
+  listCount: { fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold' },
   listPct: { fontSize: moderateScale(8, 0.3), minWidth: 34, textAlign: 'right' },
-  searchInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel', marginBottom: 10 },
+  searchInput: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel', marginBottom: 10 },
 
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
-  sectionTitle: { fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(14, 0.3) },
+  sectionTitle: { fontFamily: 'Cinzel-Bold', fontSize: moderateScale(14, 0.3) },
   toggleRow: { flexDirection: 'row', borderWidth: 1, borderRadius: 20, overflow: 'hidden' },
   toggleBtn: { paddingHorizontal: 8, paddingVertical: 3 },
-  toggleText: { fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), fontFamily: 'Cinzel', fontWeight: Platform.OS === 'android' ? '700' : '600' },
+  toggleText: { fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel', fontWeight: Platform.OS === 'android' ? '700' : '600' },
   topRow: { flexDirection: 'column', gap: 6, paddingVertical: 10 },
   topRowHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topFlag: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(20, 0.3), width: Platform.OS === 'android' ? scale(16) : scale(30) },
-  topName: { flex: 1, fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(11, 0.3) },
+  topFlag: { fontSize: moderateScale(20, 0.3), width: scale(30) },
+  topName: { flex: 1, fontSize: moderateScale(11, 0.3) },
   barTrack: { height: 5, borderRadius: 3, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 3 },
-  topCount: { fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(14, 0.3), fontWeight: 'bold', textAlign: 'right' },
+  topCount: { fontSize: moderateScale(14, 0.3), fontWeight: 'bold', textAlign: 'right' },
 });

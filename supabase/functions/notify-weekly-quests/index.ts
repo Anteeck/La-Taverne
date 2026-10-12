@@ -32,21 +32,23 @@ Deno.serve(async (req) => {
   const supabase = createClient(supabaseUrl, serviceKey);
 
   const body = await req.json().catch(() => ({}));
-  const type: 'weekly' | 'monthly' = body.type ?? 'weekly';
+  const type: 'weekly' | 'monthly' | 'reminder' = body.type ?? 'weekly';
 
   // Un seul texte en dur (français) pour tous les utilisateurs jusqu'ici, quelle que soit leur
   // langue choisie dans l'app — profiles.lang n'existait même pas côté serveur avant ça (voir
   // add_profile_lang_column.sql). Seuls fr/en sont réellement sélectionnables dans l'app
   // (ACTIVE_LANG_CODES) : toute autre valeur (ou lang absent, comptes pas encore resynchronisés
   // après la migration) retombe sur fr. Audit du 10/09/2026.
-  const NOTIF_BODY: Record<string, { weekly: string; monthly: string }> = {
+  const NOTIF_BODY: Record<string, { weekly: string; monthly: string; reminder: string }> = {
     fr: {
       weekly: 'Tes quêtes hebdomadaires ont été mises à jour. Bonne dégustation !',
       monthly: 'Tes quêtes mensuelles ont été mises à jour. Bonne dégustation !',
+      reminder: "N'oublie pas d'agrandir ta collection ce soir ! 🍺",
     },
     en: {
       weekly: 'Your weekly quests have been updated. Happy tasting!',
       monthly: 'Your monthly quests have been updated. Happy tasting!',
+      reminder: "Don't forget to grow your collection tonight! 🍺",
     },
   };
 

@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import * as Sentry from '@sentry/react-native';
 import { scale, verticalScale, moderateScale } from '../lib/responsive';
 import { useLang } from '../contexts/LanguageContext';

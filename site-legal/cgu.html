@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conditions Générales d'Utilisation — La Taverne</title>
+<style>
+  :root {
+    --bg: #F9F3E8;
+    --bg-card: #F0E8D5;
+    --text: #1A0E04;
+    --text-muted: #6B5A3E;
+    --gold: #A07830;
+    --gold-light: #C8A96E;
+    --border: #D4B882;
+    --accent-bg: #EDE0C4;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0D0A05;
+      --bg-card: #1A0E04;
+      --text: #F5ECD7;
+      --text-muted: #9A8060;
+      --gold: #C8A96E;
+      --gold-light: #D4B882;
+      --border: #3A2A14;
+      --accent-bg: #1E1408;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+    padding: 40px 20px 80px;
+  }
+
+  .container {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 48px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-line {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .logo-icon { font-size: 28px; }
+
+  .app-name {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 26px;
+    font-weight: bold;
+    color: var(--gold);
+    letter-spacing: 2px;
+  }
+
+  h1 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 22px;
+    font-weight: normal;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+
+  .date { font-size: 13px; color: var(--text-muted); }
+
+  .intro-box {
+    background: var(--accent-bg);
+    border-left: 3px solid var(--gold);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin-bottom: 40px;
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+
+  section { margin-bottom: 36px; }
+
+  h2 {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 17px;
+    font-weight: bold;
+    color: var(--gold);
+    margin-bottom: 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--gold);
+    color: var(--bg);
+    font-size: 12px;
+    font-family: system-ui, sans-serif;
+    font-weight: bold;
+    flex-shrink: 0;
+  }
+
+  p { margin-bottom: 10px; }
+
+  ul { padding-left: 0; list-style: none; margin-bottom: 10px; }
+
+  ul li { padding: 4px 0 4px 20px; position: relative; color: var(--text); }
+
+  ul li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--gold);
+    font-size: 12px;
+    top: 6px;
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+
+  .card-title { font-weight: 600; color: var(--gold); margin-bottom: 6px; font-size: 14px; }
+
+  .card p, .card ul { font-size: 14px; }
+
+  .card-meta { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+
+  .placeholder {
+    background: var(--accent-bg);
+    border: 1px dashed var(--gold);
+    border-radius: 6px;
+    padding: 2px 8px;
+    color: var(--gold);
+    font-style: italic;
+    font-size: 0.95em;
+  }
+
+  .contact-box {
+    background: var(--accent-bg);
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    padding: 20px 24px;
+    text-align: center;
+  }
+
+  .contact-box a { color: var(--gold); text-decoration: none; font-weight: 600; }
+  .contact-box a:hover { text-decoration: underline; }
+
+  strong { color: var(--text); }
+
+  nav.legal-nav {
+    display: flex;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 18px;
+    font-size: 13px;
+  }
+  nav.legal-nav a { color: var(--gold); text-decoration: none; }
+  nav.legal-nav a:hover { text-decoration: underline; }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo-line">
+      <span class="logo-icon">🍺</span>
+      <span class="app-name">LA TAVERNE</span>
+      <span class="logo-icon">🥃</span>
+    </div>
+    <h1>Conditions Générales d'Utilisation</h1>
+    <p class="date">Dernière mise à jour : <span class="placeholder">[date de publication]</span></p>
+  </header>
+
+  <div class="intro-box">
+    Les présentes Conditions Générales d'Utilisation (« CGU ») régissent l'accès et l'utilisation de l'application mobile <strong>La Taverne</strong>. En créant un compte ou en utilisant l'application, tu acceptes sans réserve les présentes conditions.
+  </div>
+
+  <section>
+    <h2><span class="num">1</span> Objet</h2>
+    <p><strong>La Taverne</strong> est une application mobile qui permet de découvrir, noter et collectionner des bières, whiskys et rhums du monde entier, de suivre sa progression (niveaux, XP, quêtes, badges) et d'échanger des avis avec une communauté d'utilisateurs.</p>
+    <p>L'application est éditée par Antoine Fabrowski, entreprise individuelle (voir les <a href="mentions-legales.html" style="color: var(--gold);">Mentions légales</a>).</p>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span> Accès à l'application et création de compte</h2>
+    <p>L'application est disponible gratuitement au téléchargement sur l'App Store et le Google Play Store. Certaines fonctionnalités nécessitent la création d'un compte, par e-mail/mot de passe ou via un compte Google ou Apple.</p>
+    <p>Tu t'engages à fournir des informations exactes lors de ton inscription et à garder tes identifiants confidentiels. Tu es responsable de toute activité réalisée depuis ton compte.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">3</span> Âge minimum</h2>
+    <p><strong>L'application est exclusivement réservée aux personnes majeures</strong> selon la législation de leur pays de résidence (18 ans en France). L'inscription est refusée à toute personne ne remplissant pas cette condition. Voir la section « Âge minimum et mineurs » de la <a href="index.html" style="color: var(--gold);">Politique de confidentialité</a>.</p>
+    <p>L'abus d'alcool est dangereux pour la santé, à consommer avec modération.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">4</span> Utilisation du service</h2>
+    <p>En utilisant La Taverne, tu t'engages à :</p>
+    <ul>
+      <li>Ne publier aucun commentaire injurieux, discriminatoire, incitant à la consommation excessive, ou contraire aux lois en vigueur</li>
+      <li>Ne pas usurper l'identité d'un tiers ni utiliser un pseudo trompeur</li>
+      <li>Ne pas tenter de contourner les mécanismes de sécurité, de limitation ou d'attribution de points d'expérience de l'application</li>
+      <li>Respecter les autres membres de la communauté</li>
+    </ul>
+    <p>Tout contenu jugé contraire à ces règles peut être signalé par les utilisateurs et retiré par l'éditeur, qui se réserve le droit de suspendre ou supprimer un compte en cas de manquement grave ou répété.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">5</span> Abonnements et achats</h2>
+    <p>L'application propose des fonctionnalités premium accessibles par abonnement (déblocage de mondes supplémentaires, entre autres).</p>
+    <div class="card">
+      <div class="card-title">Prix et paiement</div>
+      <p>Les prix sont affichés dans l'application et facturés directement par l'App Store (Apple) ou le Google Play Store, selon l'appareil utilisé. Nous ne recevons ni ne stockons aucune coordonnée bancaire.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Renouvellement automatique</div>
+      <p>Les abonnements se renouvellent automatiquement à la fin de chaque période, sauf résiliation au moins 24 heures avant la date de renouvellement. Le montant du renouvellement est prélevé sur le moyen de paiement associé à ton compte Apple ou Google.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Résiliation</div>
+      <p>Tu peux résilier ton abonnement à tout moment depuis les réglages de ton compte Apple (App Store) ou Google (Play Store) — l'application elle-même ne peut pas traiter cette résiliation, conformément aux règles imposées par ces plateformes.</p>
+    </div>
+    <div class="card">
+      <div class="card-title">Remboursement</div>
+      <p>Les demandes de remboursement sont traitées exclusivement par Apple ou Google, selon leurs propres conditions, et non par l'éditeur de l'application.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">6</span> Droit de rétractation</h2>
+    <p>Conformément à l'article L221-28 du Code de la consommation, le droit de rétractation ne s'applique pas à un contenu numérique dont l'exécution a commencé avec ton accord après le paiement, avant la fin du délai de rétractation de 14 jours — ce qui est le cas dès que l'abonnement est activé et que tu accèdes au contenu premium.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">7</span> Suppression de compte</h2>
+    <p>Tu peux supprimer ton compte à tout moment depuis les réglages de l'application. Cette action est <strong>définitive</strong>. Le traitement de tes données à la suite d'une suppression est décrit dans la <a href="index.html" style="color: var(--gold);">Politique de confidentialité</a> (section « Conservation des données »).</p>
+  </section>
+
+  <section>
+    <h2><span class="num">8</span> Propriété intellectuelle</h2>
+    <p>Le nom « La Taverne », le logo, le design et le contenu original de l'application (textes, illustrations, mécaniques de jeu) sont la propriété de l'éditeur et protégés par le droit de la propriété intellectuelle. Toute reproduction non autorisée est interdite.</p>
+    <p>Les avis, notes et commentaires que tu publies restent ta propriété. En les publiant, tu accordes à l'éditeur une licence non exclusive pour les afficher au sein de l'application, dans le cadre normal de son fonctionnement.</p>
+    <p>Les noms de marques et de producteurs de boissons mentionnés dans le catalogue appartiennent à leurs propriétaires respectifs et sont utilisés à titre purement informatif.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">9</span> Responsabilité</h2>
+    <p>Les informations sur les boissons (degré d'alcool, origine, style) sont fournies à titre indicatif et peuvent comporter des inexactitudes malgré le soin apporté à leur vérification. Elles ne remplacent pas les informations figurant sur l'étiquette du produit.</p>
+    <p>L'éditeur ne saurait être tenu responsable d'une interruption temporaire du service, d'une perte de données résultant d'un cas de force majeure, ou d'un usage non conforme de l'application par l'utilisateur.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">10</span> Médiation de la consommation</h2>
+    <p>Conformément aux articles L616-1 et R616-1 du Code de la consommation, tout consommateur a le droit de recourir gratuitement à un médiateur de la consommation en vue de la résolution amiable d'un litige qui n'aurait pas abouti après une réclamation écrite directement auprès de l'éditeur.</p>
+    <div class="card">
+      <div class="card-title">Médiateur compétent</div>
+      <p class="placeholder">[Nom du médiateur, adresse postale et site web à compléter]</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">11</span> Modification des CGU</h2>
+    <p>Les présentes CGU peuvent être modifiées à tout moment, notamment pour s'adapter à l'évolution de l'application ou de la réglementation. La date de dernière mise à jour figure en haut de ce document. Il est recommandé de la consulter régulièrement.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">12</span> Droit applicable et litiges</h2>
+    <p>Les présentes CGU sont soumises au droit français. En cas de litige, et après tentative de résolution amiable (voir section 10), les tribunaux français compétents seront seuls saisis.</p>
+  </section>
+
+  <section>
+    <h2><span class="num">13</span> Contact</h2>
+    <div class="contact-box">
+      <p style="margin-bottom: 8px;">Pour toute question relative aux présentes conditions :</p>
+      <a href="mailto:app.lataverne@gmail.com">app.lataverne@gmail.com</a>
+    </div>
+  </section>
+
+  <footer>
+    <p>La Taverne · Conditions Générales d'Utilisation · 2026</p>
+    <nav class="legal-nav">
+      <a href="index.html">Politique de confidentialité</a>
+      <a href="mentions-legales.html">Mentions légales</a>
+    </nav>
+  </footer>
+</div>
+
+</body>
+</html>

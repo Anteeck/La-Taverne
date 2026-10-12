@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ImageBackground,
   Image,
@@ -11,6 +10,7 @@ import {
   Platform,
   PanResponder,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -42,7 +42,7 @@ const STEPS: Step[] = [
     isGroup: true,
     textKey: 'tutoWelcome',
     color: '#C8A96E',
-    mascotBottomRatio: 0.12,
+    mascotBottomRatio: Platform.OS === 'android' ? 0.19 : 0.12,
     bubbleTopOffset: verticalScale(40),
   },
   {

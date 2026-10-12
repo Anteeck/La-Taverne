@@ -1,6 +1,5 @@
 ﻿import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
-  Text,
   FlatList,
   TouchableOpacity,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const worldBackgrounds: Record<string, any> = {
@@ -30,7 +30,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LanguageContext';
 import { RootStackParamList } from '../../navigation';
 import { getAvatarSource } from '../../lib/avatars';
-import { getWeeklyQuestDrinks, logXP } from '../../lib/questRewards';
+import { getWeeklyQuestDrinks, logXP, COLLECT_XP } from '../../lib/questRewards';
 import { WeeklyCountdown, ParchmentText } from '../../components/CountdownText';
 import { translateBeerType } from '../../lib/beerTypes';
 import TourOverlay, { TourStep } from '../../components/TourOverlay';
@@ -67,7 +67,14 @@ export default function DrinkListScreen({ navigation, route }: Props) {
   const statsRef = useRef<any>(null);
   const questsRef = useRef<any>(null);
   const weeklyRef = useRef<any>(null);
+  const helpBtnRef = useRef<any>(null);
+  const xpBarRef = useRef<any>(null);
   const [tourVisible, setTourVisible] = useState(false);
+  const [xpIntroVisible, setXpIntroVisible] = useState(false);
+  // Un seul déclenchement par navigation vers cet écran : route.params.celebrateFirstDrink
+  // reste "true" tant que la pile ne le change pas explicitement (React Navigation ne le
+  // vide pas tout seul) — sans ce garde, un simple re-render redéclencherait la modale.
+  const xpIntroHandledRef = useRef(false);
 
   useEffect(() => {
     fetchAll();
@@ -101,18 +108,59 @@ export default function DrinkListScreen({ navigation, route }: Props) {
     setForceTour(false);
   }
 
+  // Petit tutoriel "bienvenue dans le système d'XP", déclenché une seule fois dans la vie du
+  // compte par CollectionScreen (route.params.celebrateFirstDrink) juste après l'animation
+  // d'ajout de la toute première boisson jamais collectée par l'utilisateur.
+  useEffect(() => {
+    if (!route.params?.celebrateFirstDrink || xpIntroHandledRef.current) return;
+    xpIntroHandledRef.current = true;
+    const timer = setTimeout(() => setXpIntroVisible(true), 700);
+    return () => clearTimeout(timer);
+  }, [route.params?.celebrateFirstDrink]);
+
+  function finishXpIntro() {
+    setXpIntroVisible(false);
+    if (user?.id) markTourSeen('xp_intro', user.id);
+  }
+
   // useMemo : sans lui, tourSteps était un nouveau tableau à chaque rendu, ce qui redéclenchait
   // le spotlight (blanking + remesure 80ms après) du TourOverlay à chaque re-render pendant que
   // le tuto est affiché — même bug déjà corrigé sur WorldSelectionScreen.tsx, pas ici. Audit
   // performance du 10/09/2026.
   const tourSteps: TourStep[] = useMemo(() => [
-    { key: 'dlAdd', ref: addRef, text: t('tourDlAdd'), tooltipPlacement: 'bottom', spotlightOffsetY: 0, tooltipY: Platform.OS === 'android' ? verticalScale(220) : undefined, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
-    { key: 'dlCollection', ref: collectionRef, text: t('tourDlCollection'), tooltipPlacement: 'bottom', spotlightOffsetY: 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
-    { key: 'dlStats', ref: statsRef, text: t('tourDlStats'), tooltipPlacement: 'bottom', noClampBottom: Platform.OS === 'android', spotlightOffsetY: Platform.OS === 'android' ? verticalScale(-33) : 0, spotlightWidthAdjust: Platform.OS === 'android' ? scale(-10) : 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
-    { key: 'dlQuests', ref: questsRef, text: t('tourDlQuests'), tooltipPlacement: 'bottom', noClampBottom: Platform.OS === 'android', spotlightOffsetY: Platform.OS === 'android' ? verticalScale(-33) : 0, spotlightOffsetX: Platform.OS === 'android' ? scale(10) : 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
-    ...(weeklyQuests.length > 0 ? [{ key: 'dlWeekly', ref: weeklyRef, text: t('tourDlWeekly'), tooltipPlacement: 'bottom' as const, spotlightOffsetY: 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined }] : []),
+    { key: 'dlAdd', ref: addRef, text: t('tourDlAdd'), tooltipPlacement: 'bottom', spotlightOffsetY: 0, tooltipY: Platform.OS === 'android' ? verticalScale(220) : undefined, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    { key: 'dlCollection', ref: collectionRef, text: t('tourDlCollection'), tooltipPlacement: 'bottom', spotlightOffsetY: 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    { key: 'dlStats', ref: statsRef, text: t('tourDlStats'), tooltipPlacement: 'bottom', noClampBottom: Platform.OS === 'android', spotlightOffsetY: Platform.OS === 'android' ? verticalScale(-33) : 0, spotlightWidthAdjust: Platform.OS === 'android' ? scale(-10) : 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    { key: 'dlQuests', ref: questsRef, text: t('tourDlQuests'), tooltipPlacement: 'bottom', noClampBottom: Platform.OS === 'android', spotlightOffsetY: Platform.OS === 'android' ? verticalScale(-33) : 0, spotlightOffsetX: Platform.OS === 'android' ? scale(10) : 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    ...(weeklyQuests.length > 0 ? [{ key: 'dlWeekly', ref: weeklyRef, text: t('tourDlWeekly'), tooltipPlacement: 'bottom' as const, spotlightOffsetY: 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined }] : []),
+    { key: 'dlSwipeBack', ref: addRef, text: t('tourDlSwipeBack'), tooltipPlacement: 'center', hideSpotlight: true, swipeBackHint: true, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    // Vraie dernière étape : éclaire le bouton "?" lui-même, pour que l'utilisateur sache où
+    // revenir revoir ce tutoriel plus tard, une fois qu'il l'a fermé.
+    { key: 'dlHelp', ref: helpBtnRef, text: t('tourDlHelp'), tooltipPlacement: 'bottom', spotlightOffsetY: 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t, weeklyQuests.length]);
+
+  const xpIntroSteps: TourStep[] = useMemo(() => [
+    {
+      key: 'xpIntroWelcome',
+      ref: xpBarRef,
+      richText: <>{t('tourXpIntroWelcomePart1')}<Text style={{ color: '#F5A623', fontFamily: 'Cinzel-Bold' }}>+{COLLECT_XP} XP</Text>{t('tourXpIntroWelcomePart2')}</>,
+      text: `${t('tourXpIntroWelcomePart1')}+${COLLECT_XP} XP${t('tourXpIntroWelcomePart2')}`,
+      tooltipPlacement: 'center',
+      hideSpotlight: true,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
+    },
+    {
+      key: 'xpIntroBar',
+      ref: xpBarRef,
+      text: t('tourXpIntroBar'),
+      tooltipPlacement: 'bottom',
+      spotlightOffsetY: 0,
+      spotlightPad: 10,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [t]);
 
   useEffect(() => {
     // Re-fetch only ratings on focus — la liste de boissons ne change pas
@@ -252,29 +300,6 @@ export default function DrinkListScreen({ navigation, route }: Props) {
     }
   }
 
-  function mergeXpLogs(logs: any[]): any[] {
-    const used = new Set<string>();
-    const result: any[] = [];
-    for (const log of logs) {
-      if (used.has(log.id)) continue;
-      if (log.reason === 'collect') {
-        const pair = logs.find(l =>
-          !used.has(l.id) &&
-          l.reason === 'weekly' &&
-          Math.abs(new Date(l.created_at).getTime() - new Date(log.created_at).getTime()) < 10000
-        );
-        if (pair) {
-          used.add(log.id);
-          used.add(pair.id);
-          result.push({ ...pair, xp_delta: log.xp_delta + pair.xp_delta });
-          continue;
-        }
-      }
-      result.push(log);
-    }
-    return result;
-  }
-
   function xpReasonLabel(reason: string): string {
     switch (reason) {
       case 'collect':        return t('xpReasonCollect');
@@ -324,7 +349,7 @@ export default function DrinkListScreen({ navigation, route }: Props) {
               </TouchableOpacity>
               <View style={styles.rumProfileInfo}>
                 <Text style={styles.rumPseudo}>{profile?.pseudo?.toUpperCase() ?? 'TAVERNIER'}</Text>
-                <TouchableOpacity activeOpacity={0.75} onPress={() => { if (!user) return; setXpLogsVisible(true); fetchXpLogs(); }}>
+                <TouchableOpacity ref={xpBarRef} activeOpacity={0.75} onPress={() => { if (!user) return; setXpLogsVisible(true); fetchXpLogs(); }}>
                   <Text style={styles.rumLevelText}>{t('level')} {stats.level}</Text>
                   <View style={styles.rumXpBar}><View style={[styles.rumXpFill, { width: `${(stats.xp / 1000) * 100}%` as any }]} /></View>
                   <Text style={styles.rumXpText}>{stats.xp} / 1000 XP</Text>
@@ -424,7 +449,7 @@ export default function DrinkListScreen({ navigation, route }: Props) {
                 <View style={styles.cardContent}>
                   <View style={styles.cardTop}>
                     <Text style={[styles.drinkName, { color: theme.text }]}>{item.name}</Text>
-                    {ratedIds.has(item.id) && <Text style={{ fontSize: 14 }}>⭐</Text>}
+                    {ratedIds.has(item.id) && <Text style={{ fontSize: moderateScale(14, 0.3) }}>⭐</Text>}
                   </View>
                   <Text style={[styles.drinkMeta, { color: theme.textMuted }]}>
                     {translateBeerType(item.type, lang)}
@@ -639,6 +664,7 @@ export default function DrinkListScreen({ navigation, route }: Props) {
       )}
       {isMainWorld && (
         <TouchableOpacity
+          ref={helpBtnRef}
           onPress={() => setTourVisible(true)}
           style={[styles.helpBtn, { top: insets.top + 12, borderColor: theme.primary }]}
         >
@@ -651,6 +677,17 @@ export default function DrinkListScreen({ navigation, route }: Props) {
           visible={tourVisible}
           onFinish={finishTour}
           onSkip={() => { setTourVisible(false); setForceTour(false); markAllWorldToursSeen(worldSlug, user?.id); }}
+          nextLabel={t('next')}
+          skipLabel={t('skip')}
+          finishLabel={t('letsGo')}
+        />
+      )}
+      {isMainWorld && (
+        <TourOverlay
+          steps={xpIntroSteps}
+          visible={xpIntroVisible}
+          onFinish={finishXpIntro}
+          onSkip={finishXpIntro}
           nextLabel={t('next')}
           skipLabel={t('skip')}
           finishLabel={t('letsGo')}
@@ -675,7 +712,7 @@ export default function DrinkListScreen({ navigation, route }: Props) {
             )}
             {!xpLogsLoading && !xpLogsOffline && xpLogs.length > 0 && (
               <ScrollView style={{ maxHeight: 320 }} showsVerticalScrollIndicator={false}>
-                {mergeXpLogs(xpLogs).map((log) => (
+                {xpLogs.map((log) => (
                   <View key={log.id} style={styles.xpLogRow}>
                     <Text style={styles.xpLogIcon}>{log.xp_delta > 0 ? '▲' : log.xp_delta < 0 ? '▼' : '•'}</Text>
                     <View style={{ flex: 1 }}>
@@ -692,7 +729,7 @@ export default function DrinkListScreen({ navigation, route }: Props) {
               </ScrollView>
             )}
             <TouchableOpacity onPress={() => setXpLogsVisible(false)} style={{ marginTop: 16, alignSelf: 'center', padding: 10 }}>
-              <Text style={{ color: '#C9A84C', fontWeight: 'bold', fontSize: 15 }}>{t('closeBtn')}</Text>
+              <Text style={{ color: '#C9A84C', fontWeight: 'bold', fontSize: moderateScale(15, 0.3) }}>{t('closeBtn')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -736,14 +773,14 @@ const styles = StyleSheet.create({
   rumAvatarImg: { width: '100%', height: '100%' },
   rumAvatarEmoji: { fontSize: moderateScale(20, 0.3) },
   rumProfileInfo: { gap: moderateScale(2) },
-  rumPseudo: { fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', color: '#FFFFFF', letterSpacing: 1 },
-  rumLevelText: { color: '#F5C518', fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
-  rumXpBar: { height: verticalScale(5), width: Platform.OS === 'android' ? scale(68) : scale(100), backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: moderateScale(2), overflow: 'hidden' },
+  rumPseudo: { fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', color: '#FFFFFF', letterSpacing: 1 },
+  rumLevelText: { color: '#F5C518', fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
+  rumXpBar: { height: verticalScale(5), width: Platform.OS === 'android' ? scale(68) : scale(100), backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: moderateScale(2), overflow: 'hidden', marginTop: Platform.OS === 'android' ? verticalScale(3) : 0 },
   rumXpFill: { height: '100%', backgroundColor: '#F5C518', borderRadius: moderateScale(2) },
-  rumXpText: { fontSize: moderateScale(8, 0.3), color: 'rgba(90,202,138,0.7)' },
+  rumXpText: { fontSize: moderateScale(8, 0.3), color: 'rgba(90,202,138,0.7)', marginTop: Platform.OS === 'android' ? verticalScale(3) : 0 },
   buttonRhum: { position: 'absolute', bottom: verticalScale(20), left: scale(-3), width: scale(200), height: scale(200) },
   buttonRhumBottomWrap: { position: 'absolute', bottom: verticalScale(20), left: scale(-3), width: scale(200), height: scale(200), alignItems: 'center', justifyContent: 'center', zIndex: 1 },
-  statistiqueText: { position: 'absolute', top: verticalScale(58), left: scale(18), color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(15, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5 },
+  statistiqueText: { position: 'absolute', top: verticalScale(58), left: scale(18), color: '#F5ECD7', fontSize: moderateScale(15, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5 },
   statisticsIcon: { position: 'absolute', bottom: verticalScale(40), left: scale(20), width: '40%', height: '40%' },
   camembertIcon: { position: 'absolute', bottom: verticalScale(55), left: '55%', width: '40%', height: '40%' },
   mascotRum2: { position: 'absolute', bottom: verticalScale(298), left: scale(-3), width: scale(240), height: scale(240) },
@@ -761,29 +798,32 @@ beerBtnTopLeft: { position: 'absolute', bottom: verticalScale(140), left: scale(
   beerBtnBottomRight: { position: 'absolute', bottom: verticalScale(20), right: scale(-3), width: scale(200), height: scale(200), alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   parchmentWrap: { position: 'absolute', right: 0, bottom: verticalScale(275), width: scale(205), height: verticalScale(275), transform: [{ rotate: '6deg' }], alignItems: 'center', justifyContent: 'center' },
   parchment: { position: 'absolute', width: '100%', height: '100%' },
-  parchmentText: { color: '#3A1A00', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(20), paddingHorizontal: scale(32) },
-  worldRhumTitle: { position: 'absolute', bottom: verticalScale(480), right: scale(30), color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(26, 0.3) : moderateScale(36, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 2, textAlign: 'right', textShadowColor: '#001208', textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 4 },
+  parchmentText: { color: '#3A1A00', fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(20), paddingHorizontal: scale(32) },
+  // Retest ciblé (15/09/2026) : premier essai (26 vs 36) faussé par un réglage système "Taille
+  // du texte" non par défaut sur l'appareil de test (font_scale=1.7 au lieu de 1.0) — refait ici
+  // sur une base propre (font_scale=1.0 confirmé via adb) avant de conclure.
+  worldRhumTitle: { position: 'absolute', bottom: verticalScale(480), right: scale(30), color: '#F5ECD7', fontSize: moderateScale(36, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 2, textAlign: 'right', textShadowColor: '#001208', textShadowOffset: { width: 2, height: 2 }, textShadowRadius: 4 },
   buttonRhumTop: { position: 'absolute', bottom: verticalScale(140), left: scale(-3), width: scale(200), height: scale(200), zIndex: 2 },
   buttonRhumImg: { width: '100%', height: '100%' },
   glassRum: { position: 'absolute', width: '70%', height: '70%', right: scale(-20), top: '15%' },
   glassWhisky: { position: 'absolute', width: '47%', height: '47%', right: scale(-7), top: '25%' },
   glassBeer: { position: 'absolute', width: '62%', height: '62%', right: scale(-17), top: '15%' },
-  addRhumText: { position: 'absolute', left: Platform.OS === 'android' ? scale(18) : scale(30), top: '37%', color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textAlign: 'left', textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
+  addRhumText: { position: 'absolute', left: Platform.OS === 'android' ? scale(18) : scale(30), top: '37%', color: '#F5ECD7', fontSize: moderateScale(16, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textAlign: 'left', textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
   buttonRhumRight: { position: 'absolute', bottom: verticalScale(20), right: scale(-3), width: scale(200), height: scale(200) },
   buttonRhumRightWrap: { position: 'absolute', bottom: verticalScale(20), right: scale(-3), width: scale(200), height: scale(200), alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   questsIcon: { position: 'absolute', right: scale(10), width: '45%', height: '45%' },
-  questsText: { position: 'absolute', left: scale(23), top: '37%', color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(16, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
+  questsText: { position: 'absolute', left: scale(23), top: '37%', color: '#F5ECD7', fontSize: moderateScale(16, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
   buttonRhumTopRight: { position: 'absolute', bottom: verticalScale(140), right: scale(-3), width: scale(200), height: scale(200), zIndex: 2 },
   buttonRhumTopRightWrap: { position: 'absolute', bottom: verticalScale(140), right: scale(-3), width: scale(200), height: scale(200), alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   packRumIcon: { position: 'absolute', right: scale(20), top: verticalScale(70), width: '40%', height: '40%' },
   packWhiskyIcon: { position: 'absolute', right: scale(20), top: verticalScale(70), width: '36%', height: '36%' },
   packBeerIcon: { position: 'absolute', right: scale(18), width: '38%', height: '38%', transform: [{ translateY: verticalScale(6) }] },
-  collectionText: { position: 'absolute', left: scale(20), top: verticalScale(58), color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(15, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textAlign: 'center', textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
+  collectionText: { position: 'absolute', left: scale(20), top: verticalScale(58), color: '#F5ECD7', fontSize: moderateScale(15, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.5, textAlign: 'center', textShadowColor: '#000', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2 },
   safe: { flex: 1 },
   header: { padding: scale(20), paddingBottom: verticalScale(12) },
   backText: { fontSize: moderateScale(16, 0.3), marginBottom: verticalScale(12) },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(22, 0.3), fontWeight: 'bold', flex: 1 },
+  title: { fontSize: moderateScale(22, 0.3), fontWeight: 'bold', flex: 1 },
   addButton: { borderRadius: moderateScale(20), paddingVertical: moderateScale(8), paddingHorizontal: scale(16), borderWidth: 1.5, borderColor: '#8B6914' },
   addButtonText: { color: '#0D0A05', fontWeight: 'bold', fontSize: moderateScale(14, 0.3) },
   searchRow: { paddingHorizontal: scale(20), marginBottom: verticalScale(12) },
@@ -834,6 +874,7 @@ beerBtnTopLeft: { position: 'absolute', bottom: verticalScale(140), left: scale(
     fontSize: moderateScale(8, 0.3),
     fontFamily: 'Cinzel',
     letterSpacing: 0.5,
+    marginLeft: scale(4),
   },
   weeklyWidgetTitle: {
     color: '#C8A96E',
@@ -852,7 +893,7 @@ beerBtnTopLeft: { position: 'absolute', bottom: verticalScale(140), left: scale(
   },
   weeklyCardText: {
     color: '#2A1200',
-    fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3),
+    fontSize: moderateScale(10, 0.3),
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
     textAlign: 'center',
@@ -878,15 +919,15 @@ beerBtnTopLeft: { position: 'absolute', bottom: verticalScale(140), left: scale(
   },
   weeklyStampText: {
     color: '#22C55E',
-    fontSize: moderateScale(28, 0.3),
+    fontSize: moderateScale(20, 0.3),
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
-    borderWidth: 3,
+    borderWidth: 2.5,
     borderColor: '#22C55E',
     borderRadius: moderateScale(4),
-    paddingHorizontal: scale(10),
-    paddingVertical: verticalScale(4),
-    letterSpacing: 4,
+    paddingHorizontal: scale(8),
+    paddingVertical: verticalScale(3),
+    letterSpacing: 3,
     opacity: 0.9,
   },
 
@@ -895,13 +936,13 @@ beerBtnTopLeft: { position: 'absolute', bottom: verticalScale(140), left: scale(
   cavePleineHeader: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(8), marginBottom: verticalScale(6), width: '100%' },
   cavePleineHeaderLine: { flex: 1, height: 1, backgroundColor: '#C8A96E44' },
   cavePleineHeaderIcon: { fontSize: moderateScale(18, 0.3) },
-  cavePleineTitre: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(15, 0.3), textAlign: 'center', marginBottom: verticalScale(8), letterSpacing: 1 },
-  cavePleineDesc: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), textAlign: 'center', lineHeight: verticalScale(17), marginBottom: verticalScale(12) },
+  cavePleineTitre: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(15, 0.3), textAlign: 'center', marginBottom: verticalScale(8), letterSpacing: 1 },
+  cavePleineDesc: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(11, 0.3), textAlign: 'center', lineHeight: verticalScale(17), marginBottom: verticalScale(12) },
   cavePleineActions: { flexDirection: 'row', gap: moderateScale(10), width: '100%' },
   cavePleineCancel: { flex: 1, borderWidth: 1, borderColor: 'rgba(200,100,100,0.5)', borderRadius: moderateScale(10), padding: moderateScale(10), alignItems: 'center' },
-  cavePleineCancelText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3) },
+  cavePleineCancelText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
   cavePleineSub: { flex: 1, backgroundColor: '#C8A96E', borderRadius: moderateScale(10), padding: moderateScale(10), alignItems: 'center', borderWidth: 1, borderColor: '#8B6914' },
-  cavePleineSubText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3) },
+  cavePleineSubText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
   cavePleineTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(15, 0.3), textAlign: 'center', marginBottom: verticalScale(14), letterSpacing: 1 },
   xpLogsBox: { backgroundColor: '#1A0E04', borderRadius: moderateScale(16), borderWidth: 1.5, borderColor: '#C8A96E55', padding: scale(20), width: '100%', shadowColor: '#C8A96E', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.2, shadowRadius: 16, elevation: 12 },
   xpLogRow: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(10), paddingVertical: verticalScale(8), borderBottomWidth: 1, borderBottomColor: '#C8A96E22' },

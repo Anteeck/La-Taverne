@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Text, TextStyle } from 'react-native';
+import { Animated, TextStyle } from 'react-native';
+import { Text } from './Text';
 import { useLang } from '../contexts/LanguageContext';
 
 // daySuffix : 'j' (jours) n'a de sens qu'en français — seul fr/en est actif (cf.

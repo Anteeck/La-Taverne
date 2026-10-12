@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Text, TextInput, TouchableOpacity, StyleSheet, View,
+import { TextInput, TouchableOpacity, StyleSheet, View,
   ImageBackground, Image, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation';
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(10,6,0,0.55)',
     borderRadius: moderateScale(10), padding: Platform.OS === 'ios' ? moderateScale(16) : moderateScale(13),
-    color: '#F5ECD7', fontSize: Platform.OS === 'ios' ? moderateScale(16, 0.3) : moderateScale(14, 0.3),
+    color: '#F5ECD7', fontSize: moderateScale(16, 0.3),
     borderWidth: 1, borderColor: 'rgba(200,169,110,0.35)',
   },
   statusIcon: { width: scale(20), textAlign: 'center', fontSize: moderateScale(16, 0.3), fontWeight: 'bold' },

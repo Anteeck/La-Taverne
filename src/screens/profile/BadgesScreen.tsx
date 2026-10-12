@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Text, ScrollView, StyleSheet, View, Image, TouchableOpacity, ActivityIndicator, Platform,
+import { ScrollView, StyleSheet, View, Image, TouchableOpacity, ActivityIndicator, Platform,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,7 +12,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LanguageContext';
 import { useCountry } from '../../contexts/CountryContext';
 import { RootStackParamList } from '../../navigation';
-import { getBadgeImage, computeBadgeCurrent } from '../../lib/badges';
+import { getBadgeImage, computeBadgeCurrent, badgeSortKey } from '../../lib/badges';
+import { normalizeCountry } from '../../lib/countries';
 import { scale, verticalScale, moderateScale } from '../../lib/responsive';
 
 type Props = {
@@ -85,15 +86,20 @@ export default function BadgesScreen({ navigation }: Props) {
       const userCountry = profile.country ?? country ?? stored ?? null;
 
       const [{ data: badgeData, error: e1 }, { data: earnedData, error: e2 }] = await Promise.all([
-        supabase.from('badges').select('*').order('trigger_value', { ascending: true }),
+        supabase.from('badges').select('*'),
         supabase.from('user_badges').select('badge_id, earned_at').eq('user_id', profile.id),
       ]);
       if (fetchTokenRef.current !== myToken || !isMounted.current) return;
       if (e1 || e2) { setLoadError(true); return; }
 
-      const visible = (badgeData ?? []).filter(
-        (b: any) => !b.filter_country || b.filter_country === userCountry
-      );
+      // badgeSortKey (pas .order('trigger_value')) : sans .order() explicite, Postgres renvoie
+      // les lignes dans un ordre physique quasi aléatoire, et trier par trigger_value mélangeait
+      // les badges de types différents (ex. anniversaire à trigger_value=1 toujours en tête).
+      // L'ordre voulu est numérique sur l'icône (badge1, badge2, ... badge12, badge_all en
+      // dernier) — signalé le 13/09/2026.
+      const visible = (badgeData ?? [])
+        .filter((b: any) => !b.filter_country || b.restrict_to_own_country === false || normalizeCountry(b.filter_country) === normalizeCountry(userCountry))
+        .sort((a: any, b: any) => badgeSortKey(a.icon) - badgeSortKey(b.icon));
       setAllBadges(visible);
 
       const ids = new Set<string>((earnedData ?? []).map((r: any) => r.badge_id));
@@ -301,8 +307,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safe: { flex: 1 },
   header: { padding: 20, paddingBottom: 8 },
-  back: { color: '#C8A96E', fontSize: 16, marginBottom: 12 },
-  title: { fontSize: Platform.OS === 'android' ? moderateScale(20, 0.3) : moderateScale(26, 0.3), fontWeight: 'bold', color: '#C8A96E' },
+  back: { color: '#C8A96E', fontSize: moderateScale(16, 0.3), marginBottom: 12 },
+  title: { fontSize: moderateScale(26, 0.3), fontWeight: 'bold', color: '#C8A96E' },
 
   filters: {
     flexDirection: 'row',
@@ -323,12 +329,12 @@ const styles = StyleSheet.create({
     borderColor: '#C8A96E',
     backgroundColor: '#2A1A08',
   },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#7A6A4E' },
+  filterText: { fontSize: moderateScale(13, 0.3), fontWeight: '600', color: '#7A6A4E' },
   filterTextActive: { color: '#C8A96E' },
 
   count: {
     color: '#7A6A4E',
-    fontSize: 13,
+    fontSize: moderateScale(13, 0.3),
     textAlign: 'center',
     marginBottom: 12,
   },
@@ -337,7 +343,7 @@ const styles = StyleSheet.create({
     color: '#7A6A4E',
     textAlign: 'center',
     paddingHorizontal: 40,
-    fontSize: 14,
+    fontSize: moderateScale(14, 0.3),
     lineHeight: 20,
     marginTop: 40,
   },
@@ -354,7 +360,7 @@ const styles = StyleSheet.create({
 
   sectionHeader: {
     color: '#C8A96E',
-    fontSize: 15,
+    fontSize: moderateScale(15, 0.3),
     fontWeight: '700',
     letterSpacing: 1,
     marginTop: 18,
@@ -383,15 +389,15 @@ const styles = StyleSheet.create({
   imgWrapLocked: { position: 'relative', alignItems: 'center', justifyContent: 'center' },
   badgeImg: { width: scale(64), height: scale(64), marginBottom: verticalScale(8) },
   badgeImgLocked: { opacity: 0.2 },
-  badgeEmoji: { fontSize: 36, marginBottom: 8 },
+  badgeEmoji: { fontSize: moderateScale(36, 0.3), marginBottom: 8 },
   lockIcon: { position: 'absolute', fontSize: moderateScale(18, 0.3), bottom: verticalScale(4) },
 
-  badgeName: { fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), color: '#C8A96E', textAlign: 'center', marginBottom: 4 },
+  badgeName: { fontSize: moderateScale(11, 0.3), color: '#C8A96E', textAlign: 'center', marginBottom: 4 },
   badgeNameLocked: { color: '#4A3A20' },
-  badgeDate: { fontSize: 9, color: '#5A4A2E', textAlign: 'center' },
-  badgeGoal: { fontSize: 9, color: '#3A2A10', textAlign: 'center' },
+  badgeDate: { fontSize: moderateScale(9, 0.3), color: '#5A4A2E', textAlign: 'center' },
+  badgeGoal: { fontSize: moderateScale(9, 0.3), color: '#3A2A10', textAlign: 'center' },
   badgeProgressBar: { width: '80%', height: 4, borderRadius: 2, backgroundColor: '#2A1A08', overflow: 'hidden', marginTop: 3 },
   badgeProgressFill: { height: '100%', backgroundColor: '#C8A96E', borderRadius: 2 },
   retryBtn: { alignSelf: 'center', marginTop: verticalScale(40), paddingVertical: moderateScale(12), paddingHorizontal: moderateScale(32), borderRadius: moderateScale(10), backgroundColor: '#C8A96E' },
-  retryText: { color: '#1A0E05', fontSize: 15, fontWeight: 'bold' },
+  retryText: { color: '#1A0E05', fontSize: moderateScale(15, 0.3), fontWeight: 'bold' },
 });

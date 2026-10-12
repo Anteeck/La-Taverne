@@ -155,3 +155,14 @@ export function normalizeCountry(name: string | null | undefined): string | null
   if (!name) return null;
   return resolveCanonicalCountry(name);
 }
+
+// Un rhum "assemblage" peut stocker plusieurs pays séparés par " / " (ex. "Barbade / Jamaïque
+// / Trinidad") — normalizeCountry() seul ne matcherait aucun des 3 pays réels. Utilisé pour les
+// badges "collecte X boissons de tel pays" : un blend doit compter pour CHACUN des pays qu'il
+// contient, pas seulement en cas d'égalité stricte du champ entier. Signalé le 12/09/2026.
+export function countryIncludes(drinkCountry: string | null | undefined, targetCountry: string | null | undefined): boolean {
+  if (!drinkCountry || !targetCountry) return false;
+  const target = normalizeCountry(targetCountry);
+  if (!target) return false;
+  return drinkCountry.split('/').some((part) => normalizeCountry(part.trim()) === target);
+}

@@ -1,8 +1,9 @@
 ﻿import React, { useEffect, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ImageBackground,
+  View, StyleSheet, TouchableOpacity, ImageBackground,
   FlatList, TextInput, ActivityIndicator, Dimensions, Platform, Modal,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
@@ -196,8 +197,8 @@ export default function AllDrinksScreen({ navigation, route }: Props) {
                           <Text style={s.cardCategoryTagText} numberOfLines={1}>{translateBeerType(item.style_category, lang)}</Text>
                         </View>
                       ) : null}
-                      {item.country ? <Text style={s.cardCountry} numberOfLines={1}>{translateCountry(item.country, lang)}</Text> : null}
-                      {item.abv != null ? <Text style={[s.cardAbv, !!filterAbv.trim() && s.cardAbvHighlight]} numberOfLines={1}>{item.abv}%</Text> : null}
+                      {item.country ? <Text style={s.cardCountry} numberOfLines={1}>{COUNTRY_FLAGS[normalizeCountry(item.country) ?? ''] ?? '🌍'} {translateCountry(item.country, lang)}</Text> : null}
+                      {item.abv != null ? <Text style={[s.cardAbv, !!filterAbv.trim() && s.cardAbvHighlight]} numberOfLines={1}>{item.abv_max != null ? `${item.abv}%-${item.abv_max}%` : `${item.abv}%`}</Text> : null}
                     </View>
                     <View style={[s.checkbox, isCollected && s.checkboxDone]}>
                       {isCollected && <Text style={s.checkmark}>✓</Text>}
@@ -341,7 +342,7 @@ const s = StyleSheet.create({
 
   dialogOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' },
   dialogTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(11, 0.3), textAlign: 'center', paddingVertical: moderateScale(12), letterSpacing: 2 },
-  filterTitleText: { fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(16, 0.3) },
+  filterTitleText: { fontSize: moderateScale(16, 0.3) },
   dialogOption: { paddingVertical: moderateScale(15), width: '100%', alignItems: 'center', justifyContent: 'center' },
   dialogOptionText: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3), textAlign: 'center' },
   dialogCancelBtn: { paddingVertical: moderateScale(14), width: '100%', alignItems: 'center', justifyContent: 'center' },
@@ -370,9 +371,9 @@ const s = StyleSheet.create({
   filterAbvOpBtnTextActive: { color: DARK },
   filterActionsRow: { flexDirection: 'row', gap: moderateScale(10), marginTop: verticalScale(16) },
   filterResetBtn: { flex: 1, borderWidth: 1, borderColor: 'rgba(200,100,100,0.5)', borderRadius: moderateScale(10), paddingVertical: moderateScale(10), alignItems: 'center' },
-  filterResetBtnText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3) },
+  filterResetBtnText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
   filterApplyBtn: { flex: 1, backgroundColor: GOLD, borderRadius: moderateScale(10), paddingVertical: moderateScale(10), alignItems: 'center', borderWidth: 1, borderColor: '#8B6914' },
-  filterApplyBtnText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3) },
+  filterApplyBtnText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
 
   grid: { paddingHorizontal: scale(GAP), paddingBottom: verticalScale(24) },
   row: { gap: scale(GAP), marginBottom: verticalScale(GAP) },
@@ -392,12 +393,12 @@ const s = StyleSheet.create({
   },
   cardCollected: { borderColor: '#C8A96E', borderWidth: 2 },
   cardInfo: { flex: 1 },
-  cardName: { color: '#2A1A00', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold' },
-  cardType: { color: '#7A4A10', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginTop: verticalScale(2) },
+  cardName: { color: '#2A1A00', fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold' },
+  cardType: { color: '#7A4A10', fontSize: moderateScale(10, 0.3), marginTop: verticalScale(2) },
   cardCategoryTag: { alignSelf: 'flex-start', backgroundColor: 'rgba(122,74,16,0.12)', borderRadius: moderateScale(6), paddingHorizontal: scale(6), paddingVertical: verticalScale(1), marginTop: verticalScale(3) },
-  cardCategoryTagText: { color: '#7A4A10', fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(9, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.3 },
-  cardCountry: { color: '#5A3A00', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginTop: verticalScale(2) },
-  cardAbv: { color: '#5A3A00', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginTop: verticalScale(2), fontWeight: 'bold' },
+  cardCategoryTagText: { color: '#7A4A10', fontSize: moderateScale(9, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 0.3 },
+  cardCountry: { color: '#5A3A00', fontSize: moderateScale(10, 0.3), marginTop: verticalScale(2) },
+  cardAbv: { color: '#5A3A00', fontSize: moderateScale(10, 0.3), marginTop: verticalScale(2), fontWeight: 'bold' },
   cardAbvHighlight: { color: '#3DBE6E' },
   checkbox: { width: scale(22), height: scale(22), borderRadius: moderateScale(4), borderWidth: 1.5, borderColor: '#B8924A', alignItems: 'center', justifyContent: 'center' },
   checkboxDone: { backgroundColor: '#3DBE6E', borderColor: '#3DBE6E' },

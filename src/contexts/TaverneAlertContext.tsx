@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, View, Text, TouchableOpacity, Platform } from 'react-native';
+import { AccessibilityInfo, Modal, View, TouchableOpacity, Platform } from 'react-native';
+import { Text } from '../components/Text';
 import { scale, verticalScale, moderateScale } from '../lib/responsive';
 
 export type TaverneAlertButton = { text: string; style?: 'cancel' | 'destructive' | 'default'; onPress?: () => void };

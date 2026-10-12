@@ -1,16 +1,17 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ImageBackground,
+  View, StyleSheet, TouchableOpacity, ImageBackground,
   FlatList, TextInput, ActivityIndicator,
   ScrollView, Dimensions, Animated, Image, PanResponder, Platform, Modal, BackHandler, Linking,
 } from 'react-native';
+import { Text } from '../../components/Text';
 
 import { Image as ExpoImage } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RouteProp } from '@react-navigation/native';
+import { RouteProp, StackActions } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation';
 import { useLang } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -44,6 +45,12 @@ const overlays: Record<string, string> = {
 
 const WORLD_EMOJI:  Record<string, string> = { beer: '🍺', whisky: '🥃', rum: '🍹' };
 
+// Le nom brut en base ("Brasserie X"/"Distillerie X") est toujours en français, jamais traduit
+// — même fix que DrinkDetailScreen/QuestsScreen : préfixe traduit (t('brewery')/t('distillery'))
+// + nom débarrassé du préfixe générique. Manquait sur la carte "nouvelle boisson" de cet écran,
+// affichée telle quelle même en anglais. Signalé le 12/09/2026.
+function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+
 
 const WORLD_PICTURES: Record<string, any> = {
   beer:   require('../../../assets/picture_beer.png'),
@@ -58,7 +65,7 @@ type Props = {
 };
 
 export default function CollectionScreen({ navigation, route }: Props) {
-  const { worldSlug, newDrinkId, newDrinkRating } = route.params;
+  const { worldSlug, newDrinkId, newDrinkRating, newDrinkXp, celebrateFirstDrink } = route.params;
   const { t, lang } = useLang();
   const { user } = useAuth();
   const showAlert = useTaverneAlert();
@@ -97,6 +104,9 @@ export default function CollectionScreen({ navigation, route }: Props) {
   const cardScale   = useRef(new Animated.Value(0.7)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
   const cardMoveY   = useRef(new Animated.Value(40)).current;
+  const xpOpacity     = useRef(new Animated.Value(0)).current;
+  const xpScale       = useRef(new Animated.Value(0.4)).current;
+  const xpTranslateY  = useRef(new Animated.Value(0)).current;
   const flatListRef = useRef<FlatList>(null);
 
   const navigationRef = useRef(navigation);
@@ -108,6 +118,7 @@ export default function CollectionScreen({ navigation, route }: Props) {
       if (g.dx < -60) navigationRef.current.navigate('AllDrinks', { worldSlug: worldSlugRef.current });
     },
   })).current;
+
   const hasAnimated = useRef(false);
 
   const filtersRef = useRef<any>(null);
@@ -170,6 +181,25 @@ export default function CollectionScreen({ navigation, route }: Props) {
     setOverlayDrink(drink);
     setSelected(drink);
 
+    // Pastille "+XP" : seule son APPARITION tourne en parallèle de la carte ci-dessous (pas
+    // imbriquée dans son .start()) — sa SORTIE, elle, est déclenchée plus bas, dans le même
+    // runLater que la phase 2 de la carte, pas via une chaîne de délais qui lui serait propre.
+    // Un Animated.spring n'a pas de durée fixe (il se stabilise progressivement) : enchaîner la
+    // sortie après lui avec un simple délai fixe la faisait dériver et partir légèrement avant
+    // ou après la carte au lieu d'en même temps. Signalé le 25/09/2026.
+    if (newDrinkXp && newDrinkXp > 0) {
+      xpOpacity.setValue(0);
+      xpScale.setValue(0.4);
+      xpTranslateY.setValue(0);
+      Animated.sequence([
+        Animated.delay(200),
+        Animated.parallel([
+          Animated.timing(xpOpacity, { toValue: 1, duration: 300, useNativeDriver: true }),
+          Animated.spring(xpScale,   { toValue: 1, friction: 6, tension: 90, useNativeDriver: true }),
+        ]),
+      ]).start();
+    }
+
     // Phase 1 : carte apparaît grande au centre
     Animated.parallel([
       Animated.timing(cardScale,   { toValue: 1,  duration: 350, useNativeDriver: true }),
@@ -179,6 +209,16 @@ export default function CollectionScreen({ navigation, route }: Props) {
       if (cancelled) return;
       // Phase 2 : tient 1s puis descend vers son emplacement
       runLater(() => {
+        // Sortie de la pastille +XP déclenchée ICI, dans le même tick que celle de la carte
+        // juste en dessous — c'est ce qui garantit qu'elles bougent réellement en même temps,
+        // plutôt que deux .start() lancés depuis deux chronologies séparées.
+        if (newDrinkXp && newDrinkXp > 0) {
+          Animated.parallel([
+            Animated.timing(xpOpacity,    { toValue: 0,   duration: 500, useNativeDriver: true }),
+            Animated.timing(xpScale,      { toValue: 1.4, duration: 500, useNativeDriver: true }),
+            Animated.timing(xpTranslateY, { toValue: -verticalScale(50), duration: 500, useNativeDriver: true }),
+          ]).start();
+        }
         Animated.parallel([
           Animated.timing(cardScale,   { toValue: 0.3, duration: 550, useNativeDriver: true }),
           Animated.timing(cardOpacity, { toValue: 0,   duration: 450, useNativeDriver: true }),
@@ -186,6 +226,15 @@ export default function CollectionScreen({ navigation, route }: Props) {
         ]).start(() => {
           if (cancelled) return;
           setOverlayDrink(null);
+          // Toute première boisson jamais collectée (détecté dans AddDrinkScreen) : une fois
+          // l'animation d'ajout terminée, on redirige vers l'accueil du monde pour y enchaîner
+          // le petit tutoriel "bienvenue dans le système d'XP" — pas la peine d'attendre le
+          // scroll + le halo ci-dessous, l'utilisateur quitte cet écran de toute façon.
+          if (celebrateFirstDrink) {
+            const worldName = worldSlug === 'beer' ? t('worldBeer') : worldSlug === 'whisky' ? t('worldWhisky') : t('worldRhum');
+            navigation.dispatch(StackActions.replace('DrinkList', { worldSlug, worldName, celebrateFirstDrink: true, celebrateXp: newDrinkXp }));
+            return;
+          }
           runLater(() => {
             flatListRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
             runLater(() => {
@@ -236,6 +285,11 @@ export default function CollectionScreen({ navigation, route }: Props) {
       (data ?? []).forEach((r: any) => {
         if (r.drinks && !seen.has(r.drink_id)) { seen.add(r.drink_id); drinksData.push(r.drinks); }
       });
+      // Contrairement à fetchAll() (qui trie déjà via .order('name') côté Supabase), cette
+      // requête part de user_ratings et n'a aucun tri — sans ce sort, la collection perdait son
+      // ordre alphabétique dès le premier retour sur l'écran (cette fonction tourne à chaque
+      // focus), retombant sur l'ordre brut des lignes user_ratings. Signalé le 12/09/2026.
+      drinksData.sort((a, b) => a.name.localeCompare(b.name));
       setDrinks(drinksData);
       if (drinksData.length > 0) {
         const ids = drinksData.map((d: any) => d.id);
@@ -510,7 +564,20 @@ export default function CollectionScreen({ navigation, route }: Props) {
       text: `${t('filterCollected')} ${t('tourColFiltersPart1')} ${t('filterToDiscover')} ${t('tourColFiltersPart2')}`,
       tooltipPlacement: 'bottom',
       spotlightOffsetY: 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
+    },
+    {
+      // Nouvelle étape, insérée en position 2 (avant colCommunity) : explique que chaque
+      // ajout d'une boisson absente du catalogue l'enrichit pour tous les utilisateurs, pas
+      // seulement pour soi — même ancre factice (ficheBtnRef) + hideSpotlight que
+      // colCommunity/colHoldDelete juste en dessous, purement informatif. Demandé le
+      // 07/10/2026.
+      key: 'colCatalogGrows',
+      ref: ficheBtnRef,
+      text: t('tourColCatalogGrows'),
+      tooltipPlacement: 'center',
+      hideSpotlight: true,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     {
       key: 'colCommunity',
@@ -518,7 +585,16 @@ export default function CollectionScreen({ navigation, route }: Props) {
       text: t('tourColCommunityText'),
       tooltipPlacement: 'center',
       hideSpotlight: true,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
+    },
+    {
+      key: 'colHoldDelete',
+      ref: ficheBtnRef,
+      text: t('tourColHoldDelete'),
+      tooltipPlacement: 'center',
+      hideSpotlight: true,
+      holdDeleteHint: true,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
@@ -573,7 +649,7 @@ export default function CollectionScreen({ navigation, route }: Props) {
                     <View style={s.infoRow}>
                       <Image source={require('../../../assets/alcool.png')} style={s.infoIconImg} resizeMode="contain" />
                       <Text style={s.infoLabel} numberOfLines={1}>{t('colAlcohol')}</Text>
-                      <Text style={s.infoValue}>{selected.abv}%</Text>
+                      <Text style={s.infoValue}>{selected.abv_max != null ? `${selected.abv}%-${selected.abv_max}%` : `${selected.abv}%`}</Text>
                     </View>
                   )}
                   {!!(selected.brewery || selected.brand) && (
@@ -760,6 +836,11 @@ export default function CollectionScreen({ navigation, route }: Props) {
       {/* ── OVERLAY FLY-IN ── */}
       {overlayDrink && (
         <View style={[StyleSheet.absoluteFill, s.overlayWrapper]} pointerEvents="none">
+          {/* Ancre non animée : la pastille +XP ci-dessous est positionnée par rapport à ELLE,
+              pas à la carte — sans ça, en tant qu'enfant de la carte, elle héritait aussi de son
+              scale/translateY de phase 2 et semblait "suivre" la carte vers le bas au lieu
+              d'avoir sa propre sortie. Signalé le 25/09/2026. */}
+          <View style={s.overlayAnchor}>
           <Animated.View style={[
             s.overlayCard,
             {
@@ -777,9 +858,13 @@ export default function CollectionScreen({ navigation, route }: Props) {
             <View style={s.overlayInfo}>
               <Text style={s.overlayName} numberOfLines={2} ellipsizeMode="tail">{overlayDrink.name}</Text>
               {!!overlayDrink.type    && <Text style={s.overlayType} numberOfLines={1}>{translateBeerType(overlayDrink.type, lang)}</Text>}
-              {!!(overlayDrink.brewery || overlayDrink.brand) && <Text style={s.overlayBrand} numberOfLines={1}>{overlayDrink.brewery || overlayDrink.brand}</Text>}
+              {!!(overlayDrink.brewery || overlayDrink.brand) && (
+                <Text style={s.overlayBrand} numberOfLines={1}>
+                  {cap(t(worldSlug === 'beer' ? 'brewery' : 'distillery'))} {stripGenericProducerPrefix(overlayDrink.brewery || overlayDrink.brand)}
+                </Text>
+              )}
               {!!overlayDrink.country && (
-                <Text style={s.overlayCountry}>
+                <Text style={s.overlayCountry} numberOfLines={1} ellipsizeMode="tail">
                   {COUNTRY_FLAGS[normalizeCountry(overlayDrink.country) ?? ''] ?? '🌍'} {translateCountry(overlayDrink.country, lang)}
                 </Text>
               )}
@@ -792,6 +877,17 @@ export default function CollectionScreen({ navigation, route }: Props) {
               <Text style={s.overlayCheckMark}>✓</Text>
             </View>
           </Animated.View>
+          {!!newDrinkXp && newDrinkXp > 0 && (
+            <Animated.View
+              style={[
+                s.overlayXpBadge,
+                { opacity: xpOpacity, transform: [{ scale: xpScale }, { translateY: xpTranslateY }] },
+              ]}
+            >
+              <Text style={s.overlayXpText}>+{newDrinkXp} XP</Text>
+            </Animated.View>
+          )}
+          </View>
         </View>
       )}
     </ImageBackground>
@@ -834,22 +930,22 @@ const s = StyleSheet.create({
   beerImgPlaceholder: { fontSize: moderateScale(60, 0.3), textAlign: 'center' },
 
   beerCard: { backgroundColor: 'rgba(245,225,160,0.1)', padding: moderateScale(10), borderTopWidth: 1, borderColor: BORDER, marginTop: 0 },
-  beerName: { color: TEXT, fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), textAlign: 'center', marginBottom: verticalScale(6) },
+  beerName: { color: TEXT, fontFamily: 'Cinzel-Bold', fontSize: moderateScale(13, 0.3), textAlign: 'center', marginBottom: verticalScale(6) },
   typeBadge: { backgroundColor: GOLD, borderRadius: moderateScale(10), alignSelf: 'center', paddingHorizontal: scale(10), paddingVertical: verticalScale(2), marginBottom: verticalScale(8) },
-  typeBadgeText: { color: DARK, fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), fontWeight: 'bold' },
+  typeBadgeText: { color: DARK, fontSize: moderateScale(10, 0.3), fontWeight: 'bold' },
   infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: verticalScale(4), borderBottomWidth: 1, borderColor: BORDER, gap: moderateScale(4) },
   infoIconImg: { width: scale(16), height: scale(16) },
-  infoLabel: { color: GOLD_DIM, fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), flex: 1 },
-  infoValue: { color: TEXT, fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), fontWeight: '600', textAlign: 'right', flex: 1.5 },
+  infoLabel: { color: GOLD_DIM, fontSize: moderateScale(10, 0.3), flex: 1 },
+  infoValue: { color: TEXT, fontSize: moderateScale(10, 0.3), fontWeight: '600', textAlign: 'right', flex: 1.5 },
   descBlock: { marginTop: verticalScale(8) },
-  descLabel: { color: GOLD_DIM, fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginBottom: verticalScale(4) },
-  descText: { color: 'rgba(245,236,215,0.7)', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), lineHeight: verticalScale(15) },
+  descLabel: { color: GOLD_DIM, fontSize: moderateScale(10, 0.3), marginBottom: verticalScale(4) },
+  descText: { color: 'rgba(245,236,215,0.7)', fontSize: moderateScale(10, 0.3), lineHeight: verticalScale(15) },
   ficheBtn: { marginTop: verticalScale(10), borderWidth: 1, borderColor: GOLD, borderRadius: moderateScale(8), padding: moderateScale(8), alignItems: 'center', backgroundColor: GOLD },
-  ficheBtnText: { color: '#0D0A05', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold' },
+  ficheBtnText: { color: '#0D0A05', fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold' },
 
   // Droite
   rightPanel: { flex: 1 },
-  collectionTitle: { color: GOLD, fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(14, 0.3), textAlign: 'center', paddingTop: verticalScale(10), letterSpacing: 1, width: '100%' },
+  collectionTitle: { color: GOLD, fontFamily: 'Cinzel-Bold', fontSize: moderateScale(14, 0.3), textAlign: 'center', paddingTop: verticalScale(10), letterSpacing: 1, width: '100%' },
   progressRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: scale(10), marginTop: verticalScale(4) },
   progressText: { color: TEXT, fontSize: moderateScale(10, 0.3) },
   progressIcon: { fontSize: moderateScale(14, 0.3) },
@@ -857,7 +953,7 @@ const s = StyleSheet.create({
   progressFill: { height: '100%', backgroundColor: GOLD, borderRadius: moderateScale(3) },
 
   searchRow: { paddingHorizontal: scale(8), marginBottom: verticalScale(6) },
-  searchInput: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: moderateScale(8), padding: moderateScale(7), fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), color: TEXT, borderWidth: 1, borderColor: BORDER },
+  searchInput: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: moderateScale(8), padding: moderateScale(7), fontSize: moderateScale(12, 0.3), color: TEXT, borderWidth: 1, borderColor: BORDER },
 
   filtersContent: { flexDirection: 'row', paddingHorizontal: scale(6), paddingVertical: verticalScale(4), marginBottom: verticalScale(6), justifyContent: 'space-between' },
   filterChip: { width: (RIGHT_W - scale(24)) / 2, alignItems: 'center', paddingVertical: moderateScale(6), borderRadius: moderateScale(12), borderWidth: 1, borderColor: BORDER, backgroundColor: 'rgba(255,255,255,0.05)' },
@@ -872,9 +968,9 @@ const s = StyleSheet.create({
   rowImg: { width: scale(36), height: scale(48), borderRadius: moderateScale(4) },
   rowImgPlaceholder: { width: scale(36), height: scale(48), alignItems: 'center', justifyContent: 'center' },
   rowInfo: { flex: 1 },
-  rowName: { color: '#2A1A00', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold' },
-  rowType: { color: '#7A4A10', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginTop: verticalScale(2) },
-  rowCountry: { color: '#5A3A00', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), marginTop: verticalScale(2) },
+  rowName: { color: '#2A1A00', fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold' },
+  rowType: { color: '#7A4A10', fontSize: moderateScale(10, 0.3), marginTop: verticalScale(2) },
+  rowCountry: { color: '#5A3A00', fontSize: moderateScale(10, 0.3), marginTop: verticalScale(2) },
   checkbox: { width: scale(22), height: scale(22), borderRadius: moderateScale(4), borderWidth: 1.5, borderColor: BORDER, alignItems: 'center', justifyContent: 'center' },
   checkboxDone: { backgroundColor: '#3DBE6E', borderColor: '#3DBE6E' },
   checkmark: { color: '#fff', fontSize: moderateScale(13, 0.3), fontWeight: 'bold' },
@@ -886,6 +982,9 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(5,2,0,0.6)',
     zIndex: 200,
   },
+  // Enveloppe non animée de la carte : donne à la pastille +XP un repère fixe à côté d'elle
+  // (voir le commentaire sur l'usage plus haut dans le JSX).
+  overlayAnchor: { alignItems: 'center' },
   overlayCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -918,12 +1017,23 @@ const s = StyleSheet.create({
   // Le nom doit rester visuellement plus grand que le style/la brasserie en dessous —
   // c'était l'inverse sur Android (11 < 12 pour overlayType), ce qui, combiné à la carte
   // trop basse ci-dessus, donnait l'impression que le style s'affichait à la place du nom.
-  overlayName: { color: '#2A1A00', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold', flexShrink: 1 },
+  overlayName: { color: '#2A1A00', fontSize: moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold', flexShrink: 1 },
   overlayType: { color: '#7A4A10', fontSize: moderateScale(12, 0.3), marginTop: verticalScale(4) },
   overlayBrand: { color: '#5A3A00', fontSize: moderateScale(11, 0.3), marginTop: verticalScale(2) },
   overlayCountry: { color: '#5A3A00', fontSize: moderateScale(11, 0.3), marginTop: verticalScale(2) },
   overlayCheck: { width: scale(32), height: scale(32), borderRadius: moderateScale(6), backgroundColor: '#3DBE6E', alignItems: 'center', justifyContent: 'center' },
   overlayCheckMark: { color: '#fff', fontSize: moderateScale(18, 0.3), fontWeight: 'bold' },
+  // Pastille "+XP" : centrée au-dessus de la carte, hors de son flux (position absolute), donc
+  // ne pousse jamais son contenu quelle que soit la largeur du texte (ex. "+80 XP").
+  overlayXpBadge: {
+    position: 'absolute', top: verticalScale(-52), alignSelf: 'center', left: 0, right: 0,
+    alignItems: 'center',
+  },
+  overlayXpText: {
+    color: '#F5A623', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(20, 0.3),
+    textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4,
+    letterSpacing: 1,
+  },
 
   photoHint: { position: 'absolute', bottom: scale(8), right: scale(8), backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: moderateScale(12), paddingHorizontal: scale(8), paddingVertical: verticalScale(4) },
   photoHintText: { color: '#C8A96E', fontSize: moderateScale(11, 0.3) },
@@ -943,12 +1053,12 @@ const s = StyleSheet.create({
     shadowRadius: 14,
     elevation: 12,
   },
-  dialogTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), textAlign: 'center', paddingVertical: moderateScale(12), letterSpacing: 2 },
+  dialogTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(11, 0.3), textAlign: 'center', paddingVertical: moderateScale(12), letterSpacing: 2 },
   dialogDivider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(200,169,110,0.3)' },
   dialogOption: { paddingVertical: moderateScale(15), width: '100%', alignItems: 'center', justifyContent: 'center' },
-  dialogOptionText: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), textAlign: 'center' },
+  dialogOptionText: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3), textAlign: 'center' },
   dialogCancelBtn: { paddingVertical: moderateScale(14), width: '100%', alignItems: 'center', justifyContent: 'center' },
-  dialogCancelText: { color: 'rgba(200,169,110,0.45)', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), textAlign: 'center' },
+  dialogCancelText: { color: 'rgba(200,169,110,0.45)', fontFamily: 'Cinzel', fontSize: moderateScale(12, 0.3), textAlign: 'center' },
 
   photoModal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)', alignItems: 'center', justifyContent: 'center' },
   photoModalClose: { position: 'absolute', top: verticalScale(50), right: scale(20), zIndex: 10, padding: moderateScale(10), backgroundColor: 'rgba(200,169,110,0.2)', borderRadius: moderateScale(20), borderWidth: 1, borderColor: '#C8A96E' },

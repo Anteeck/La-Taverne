@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
-import {
-  Text, ScrollView, TextInput, TouchableOpacity,
+import { ScrollView, TextInput, TouchableOpacity,
   StyleSheet, View, KeyboardAvoidingView, Platform, Modal,
 } from 'react-native';
+import { Text } from '../../components/Text';
+import * as Sentry from '@sentry/react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
@@ -17,7 +18,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { translateBeerType } from '../../lib/beerTypes';
 import { RootStackParamList } from '../../navigation';
 import { checkAndAwardQuests, checkAndAwardMonthlyQuests, wasWeeklyRewarded, clearWeeklyReward, revokeMonthlyQuestXPIfNeeded, checkAndRevokeBadges, logXP } from '../../lib/questRewards';
-import { normalizeCountry, translateCountry } from '../../lib/countries';
+import { translateCountry } from '../../lib/countries';
 import { stripGenericProducerPrefix } from '../../lib/breweryDisplay';
 import { scale, verticalScale, moderateScale } from '../../lib/responsive';
 import { withTimeout } from '../../lib/withTimeout';
@@ -207,7 +208,7 @@ function StarRow({ rating, onRate, color, size = STAR_SIZE, scrollRef, showInput
       </GestureDetector>
       {showInput && (
         <TextInput
-          style={{ position: 'absolute', top: Platform.OS === 'android' ? verticalScale(10) : verticalScale(-2), left: effectiveW + inputGap, color, fontSize: Platform.OS === 'android' ? moderateScale(16, 0.3) : moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', minWidth: scale(40), textAlign: 'center', padding: 0, height: size, includeFontPadding: false, textAlignVertical: 'center' } as any}
+          style={{ position: 'absolute', top: Platform.OS === 'android' ? verticalScale(10) : verticalScale(-2), left: effectiveW + inputGap, color, fontSize: moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', minWidth: scale(40), textAlign: 'center', padding: 0, height: size, includeFontPadding: false, textAlignVertical: 'center' } as any}
           value={text}
           placeholder="0"
           placeholderTextColor="#3A2A10"
@@ -422,19 +423,29 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
     }
     setSaving(true);
     try {
-      const { error } = await supabase.from('user_ratings').insert({
+      // withTimeout : sans borne, une connexion qui reste "en attente" sans jamais répondre ni
+      // échouer laissait saving=true à vie — boutons Annuler/Ajouter désactivés en permanence,
+      // seule issue possible : quitter/relancer l'app. Signalé (gel réel, pas un crash JS,
+      // donc invisible dans Sentry) le 18/09/2026.
+      const { error } = await withTimeout(Promise.resolve(supabase.from('user_ratings').insert({
         user_id: user.id, drink_id: drinkId, rating: panelRating,
         drink_age: isAgeable ? clampDrinkAge(panelAge) : null,
         format: isFormatable ? panelFormat : null,
         updated_at: new Date().toISOString(),
-      });
+      })), 15000);
       // Même piège que handleSaveEdit ci-dessus : showAgePanel est une <Modal>, en ouvrir
       // une 2e (l'alerte d'erreur) par-dessus fige l'app sur iOS — on la ferme d'abord.
       if (error) { setShowAgePanel(false); showAlert(t('error'), error.message); return; }
       setPanelAge(''); setPanelRating(0); setPanelFormat(null);
-      await loadAll();
+      await withTimeout(loadAll(), 15000);
       showPanelToast(t('formatAddedMsg'));
-    } catch { setShowAgePanel(false); showAlert(t('error'), t('recordError')); }
+    } catch (e) {
+      // Remonté à Sentry (contrairement aux autres catch de ce fichier) : celui-ci protège
+      // exactement le blocage réel signalé par un testeur le 17/09/2026 — utile de savoir si ce
+      // timeout se reproduit chez d'autres utilisateurs, pas juste de l'attraper silencieusement.
+      try { Sentry.captureException(e); } catch { /* ne doit jamais lever */ }
+      setShowAgePanel(false); showAlert(t('error'), t('recordError'));
+    }
     finally { setSaving(false); }
   }
 
@@ -574,118 +585,24 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
     finally { setSaving(false); }
   }
 
+  // La vérification des conditions et l'attribution se font désormais côté serveur (RPC
+  // award_earned_badges, SECURITY DEFINER) — le client ne peut plus écrire lui-même dans
+  // user_badges (verrouillé par un trigger, voir secure_badge_awarding.sql) : un utilisateur
+  // pouvait sinon s'attribuer n'importe quel badge via un appel API direct, sans jamais
+  // remplir la vraie condition. Signalé et corrigé le 13/09/2026.
   async function checkAndAwardBadges(): Promise<Badge[]> {
     if (!user) return [];
-    try {
-
-    const { data: worldData } = await supabase.from('worlds').select('id').eq('slug', worldSlug).single();
-    if (!worldData) return [];
-
-    const [
-      { data: worldRatings },
-      { data: allWorldsData },
-      { data: badges },
-      { data: earnedBadges },
-      { data: profile },
-      { count: loginDaysCount },
-    ] = await Promise.all([
-      supabase.from('user_ratings').select('drink_id, drinks!inner(world_id, style_category, country)')
-        .eq('user_id', user.id).eq('drinks.world_id', worldData.id),
-      supabase.from('user_ratings').select('drink_id, drinks(world_id)').eq('user_id', user.id),
-      supabase.from('badges').select('*'),
-      supabase.from('user_badges').select('badge_id').eq('user_id', user.id),
-      supabase.from('profiles').select('birth_date, country').eq('id', user.id).single(),
-      // world_slug filtré (pas juste user_id) : user_login_days est indexé par monde, sans ce
-      // filtre "app_visits" comptait les visites cumulées des 3 mondes au lieu d'un seul,
-      // débloquant le badge "100 jours" en ~34 jours réels — audit du 10/09/2026.
-      supabase.from('user_login_days').select('*', { count: 'exact', head: true }).eq('user_id', user.id).eq('world_slug', worldSlug),
-    ]);
-
-    const earnedIds = new Set(earnedBadges?.map((b) => b.badge_id) ?? []);
-    const newlyEarned: Badge[] = [];
-    const rc = new Set((worldRatings ?? []).map((r: any) => r.drink_id)).size;
-    const uniqueWorlds = new Set((allWorldsData ?? []).map((r: any) => r.drinks?.world_id).filter(Boolean)).size;
-    // style_category (pas type) : type est du texte libre quasi unique par produit, ce qui
-    // rendait ce badge trivialement obtenable — audit du 10/09/2026.
-    const uniqueStyles = new Set((worldRatings ?? []).map((r: any) => r.drinks?.style_category).filter(Boolean)).size;
-    const uniqueCountries = new Set((worldRatings ?? []).map((r: any) => normalizeCountry(r.drinks?.country)).filter(Boolean)).size;
-    const loginDays = loginDaysCount ?? 0;
-    const birthDate: string | null = (profile as any)?.birth_date ?? null;
-    const isBirthday = (() => {
-      if (!birthDate) return false;
-      const today = new Date();
-      const birth = new Date(birthDate);
-      return today.getMonth() === birth.getMonth() && today.getDate() === birth.getDate();
-    })();
-
-    // .includes() (pas .endsWith()) pour matcher aussi les badges pays comme "badge11_beer_belge"
-    // (audit du 10/09/2026 : .endsWith('_beer') excluait ces badges en "_belge", les rendant
-    // injouables), même convention que QuestsScreen.tsx/BadgesScreen.tsx.
-    const worldBadges = (badges ?? []).filter((b: any) => b.icon.includes(`_${worldSlug}`));
-
-    for (const badge of worldBadges) {
-      if (earnedIds.has(badge.id)) continue;
-      let earned = false;
-      switch (badge.trigger_type) {
-        case 'ratings_given':      earned = rc >= badge.trigger_value; break;
-        case 'worlds_explored':    earned = uniqueWorlds >= badge.trigger_value; break;
-        case 'unique_styles':      earned = uniqueStyles >= badge.trigger_value; break;
-        case 'unique_countries':   earned = uniqueCountries >= badge.trigger_value; break;
-        case 'home_country': {
-          const filterCountry: string | null = (badge as any).filter_country ?? null;
-          const userCountry: string | null = (profile as any)?.country ?? null;
-          // Un badge lié à un pays précis (ex. Belgique) n'est réservé qu'aux utilisateurs
-          // de ce pays — sinon il serait débloqué en base sans jamais s'afficher (filtré à l'affichage).
-          // normalizeCountry (au lieu d'un simple .toLowerCase()) pour rester cohérent avec
-          // checkAndRevokeBadges (questRewards.ts), qui utilise déjà cette normalisation —
-          // sinon un badge attribué ici pouvait ne jamais être révoqué là-bas (ou l'inverse)
-          // si le pays était écrit différemment (accents, FR/EN...).
-          if (filterCountry && normalizeCountry(filterCountry) !== normalizeCountry(userCountry)) break;
-          const targetCountry = normalizeCountry(filterCountry ?? userCountry);
-          if (!targetCountry) break;
-          const homeDrinks = new Set(
-            (worldRatings ?? [])
-              .filter((r: any) => r.drink_id && normalizeCountry(r.drinks?.country) === targetCountry)
-              .map((r: any) => r.drink_id)
-          );
-          earned = homeDrinks.size >= badge.trigger_value;
-          break;
-        }
-        case 'all_worlds_ratings': {
-          const wCounts = new Map<string, Set<string>>();
-          (allWorldsData ?? []).forEach((r: any) => {
-            const wid = r.drinks?.world_id;
-            if (wid && r.drink_id) {
-              if (!wCounts.has(wid)) wCounts.set(wid, new Set());
-              wCounts.get(wid)!.add(r.drink_id);
-            }
-          });
-          earned = wCounts.size >= 3 && [...wCounts.values()].every(s => s.size >= badge.trigger_value);
-          break;
-        }
-        case 'birthday':           earned = isBirthday; break;
-        case 'app_visits':         earned = loginDays >= badge.trigger_value; break;
-      }
-      if (earned) {
-        const { error: badgeErr } = await supabase.from('user_badges').insert({ user_id: user.id, badge_id: badge.id });
-        if (!badgeErr) {
-          earnedIds.add(badge.id);
-          newlyEarned.push(badge as Badge);
-        }
-      }
-    }
-    return newlyEarned;
-    } catch {
-      return [];
-    }
+    const { data, error } = await supabase.rpc('award_earned_badges', { p_world_slug: worldSlug });
+    if (error) return [];
+    return (data ?? []) as Badge[];
   }
 
   if (loadError) {
     return (
       <LinearGradient colors={theme.gradient} style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
-        <Text style={{ color: theme.textMuted, fontSize: 16, textAlign: 'center', paddingHorizontal: 32 }}>{t('cannotLoadDrinkMsg')}</Text>
+        <Text style={{ color: theme.textMuted, fontSize: moderateScale(16, 0.3), textAlign: 'center', paddingHorizontal: 32 }}>{t('cannotLoadDrinkMsg')}</Text>
         <TouchableOpacity onPress={() => navigation.goBack()} style={{ backgroundColor: theme.secondary, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 32 }}>
-          <Text style={{ color: '#1A0E05', fontSize: 15, fontWeight: 'bold' }}>{t('back')}</Text>
+          <Text style={{ color: '#1A0E05', fontSize: moderateScale(15, 0.3), fontWeight: 'bold' }}>{t('back')}</Text>
         </TouchableOpacity>
       </LinearGradient>
     );
@@ -694,7 +611,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
   if (!drink) {
     return (
       <LinearGradient colors={theme.gradient} style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text style={{ color: theme.text, fontSize: 18 }}>{t('loading')}</Text>
+        <Text style={{ color: theme.text, fontSize: moderateScale(18, 0.3) }}>{t('loading')}</Text>
       </LinearGradient>
     );
   }
@@ -725,7 +642,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                 })(),
                 translateBeerType(drink.type, lang),
                 translateCountry(drink.country, lang),
-                drink.abv != null ? `${drink.abv}°` : null,
+                drink.abv != null ? (drink.abv_max != null ? `${drink.abv}°-${drink.abv_max}°` : `${drink.abv}°`) : null,
               ].filter(Boolean).join(' · ')}
             </Text>
             <Text style={[styles.description, { color: theme.textMuted }]}>
@@ -791,11 +708,11 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 6 }}>
                     <View>
                       {item.pseudo ? (
-                        <Text style={{ color: theme.primary, fontSize: 12, fontFamily: 'Cinzel-Bold', marginBottom: 4 }}>{item.pseudo}</Text>
+                        <Text style={{ color: theme.primary, fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', marginBottom: 4 }}>{item.pseudo}</Text>
                       ) : null}
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <StarRow rating={displayRating} color={theme.primary} size={13} />
-                        <Text style={{ color: theme.primary, fontSize: 12, fontFamily: 'Cinzel-Bold' }}>
+                        <Text style={{ color: theme.primary, fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold' }}>
                           {displayRating.toFixed(1)}/5
                         </Text>
                       </View>
@@ -803,14 +720,14 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                     <View style={{ alignItems: 'flex-end', gap: 6 }}>
                       {isOwn ? (
                         <TouchableOpacity onPress={handleDeleteOwnComment} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel={t('deleteBtn')}>
-                          <Text style={{ color: '#CC4444', fontSize: 16, fontWeight: 'bold' }}>✕</Text>
+                          <Text style={{ color: '#CC4444', fontSize: moderateScale(16, 0.3), fontWeight: 'bold' }}>✕</Text>
                         </TouchableOpacity>
                       ) : (
                         <TouchableOpacity onPress={() => handleReport(item)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                          <Text style={{ color: '#CC4444', fontSize: 11, fontFamily: 'Cinzel' }}>{t('reportBtn')}</Text>
+                          <Text style={{ color: '#CC4444', fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel' }}>{t('reportBtn')}</Text>
                         </TouchableOpacity>
                       )}
-                      <Text style={{ color: theme.textMuted, fontSize: 11 }}>
+                      <Text style={{ color: theme.textMuted, fontSize: moderateScale(11, 0.3) }}>
                         {/* lang explicite (comme BadgesScreen.tsx) : sans ça, la locale du
                             téléphone décide du format (ex. M/D/YYYY sur un iPhone réglé en
                             anglais US), incohérent avec le JJ/MM/AAAA utilisé partout ailleurs
@@ -839,7 +756,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                       onPress={() => setNewFormat(newFormat === f ? null : f)}
                       style={{ borderWidth: 1.5, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, borderColor: newFormat === f ? theme.primary : theme.secondary, backgroundColor: newFormat === f ? theme.primary + '25' : 'transparent' }}
                     >
-                      <Text style={{ color: newFormat === f ? theme.primary : theme.textMuted, fontFamily: 'Cinzel', fontSize: 13 }}>{formatLabel(f, t)}</Text>
+                      <Text style={{ color: newFormat === f ? theme.primary : theme.textMuted, fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3) }}>{formatLabel(f, t)}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -878,7 +795,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
               </TouchableOpacity>
               {ratings.length > 0 && (
                 <TouchableOpacity style={styles.cancelNew} onPress={() => { setAddingNew(false); setNewRating(0); setNewComment(''); setNewAge(''); setNewFormat(null); }}>
-                  <Text style={{ color: theme.textMuted, fontSize: 14 }}>{t('cancel')}</Text>
+                  <Text style={{ color: theme.textMuted, fontSize: moderateScale(14, 0.3) }}>{t('cancel')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -908,7 +825,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
           {/* En-tête */}
           <View style={{ marginBottom: Platform.OS === 'android' ? verticalScale(8) : verticalScale(16) }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Platform.OS === 'android' ? verticalScale(4) : verticalScale(8) }}>
-              <Text style={{ color: theme.text, fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('myJournalTitle')}</Text>
+              <Text style={{ color: theme.text, fontSize: moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('myJournalTitle')}</Text>
               <TouchableOpacity onPress={() => { setShowAgePanel(false); setEditingId(null); }} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel={t('closeAction')}>
                 <Text style={{ color: theme.textMuted, fontSize: moderateScale(20, 0.3) }}>✕</Text>
               </TouchableOpacity>
@@ -918,10 +835,10 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                 onLayout={(e) => setAvgRowBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: moderateScale(6), marginTop: verticalScale(10) }}
               >
-                <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(18, 0.3) : moderateScale(24, 0.3), fontFamily: 'Cinzel-Bold', lineHeight: Platform.OS === 'android' ? verticalScale(22) : verticalScale(28) }}>
+                <Text style={{ color: theme.primary, fontSize: moderateScale(24, 0.3), fontFamily: 'Cinzel-Bold', lineHeight: Platform.OS === 'android' ? verticalScale(22) : verticalScale(28) }}>
                   {(ratings.reduce((s, r) => s + r.rating, 0) / ratings.length).toFixed(1)}
                 </Text>
-                <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(16, 0.3) : moderateScale(20, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(22) : verticalScale(28) }}>★</Text>
+                <Text style={{ color: theme.primary, fontSize: moderateScale(20, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(22) : verticalScale(28) }}>★</Text>
               </View>
             )}
             {/* Confirmation superposée à la page (pas une 2e <Modal>, qui figerait iOS) : reste
@@ -945,7 +862,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
               if (!r) return null;
               return (
                 <View style={{ paddingVertical: verticalScale(6) }}>
-                  <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(15, 0.3) : moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-6), marginBottom: Platform.OS === 'android' ? verticalScale(-2) : verticalScale(14) }}>
+                  <Text style={{ color: theme.primary, fontSize: moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-6), marginBottom: Platform.OS === 'android' ? verticalScale(-2) : verticalScale(14) }}>
                     {isFormatable
                       ? (r.format ? formatLabel(r.format, t) : '—')
                       : (r.drink_age ? `${r.drink_age} ${t('drinkAgeLabel').toLowerCase()}` : '—')}
@@ -974,14 +891,14 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                       onPress={() => setEditingId(null)}
                       disabled={saving}
                     >
-                      <Text style={{ color: theme.textMuted, fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('cancel')}</Text>
+                      <Text style={{ color: theme.textMuted, fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('cancel')}</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ flex: 1, alignItems: 'center', padding: moderateScale(8), borderWidth: 1.5, borderRadius: moderateScale(10), borderColor: theme.secondary, backgroundColor: theme.primary, opacity: saving ? 0.4 : 1 }}
                       onPress={handleSaveEdit}
                       disabled={saving}
                     >
-                      <Text style={{ color: '#0D0A05', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{saving ? t('saving') : t('saveRating')}</Text>
+                      <Text style={{ color: '#0D0A05', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{saving ? t('saving') : t('saveRating')}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -991,7 +908,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
               // existant (nom, note, étoiles, Annuler/Ajouter), plutôt qu'inline dans la liste
               // — demandé le 06/09/2026.
               <View style={{ paddingVertical: verticalScale(6) }}>
-                <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(15, 0.3) : moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-6), marginBottom: Platform.OS === 'android' ? verticalScale(-2) : verticalScale(14) }}>
+                <Text style={{ color: theme.primary, fontSize: moderateScale(18, 0.3), fontFamily: 'Cinzel-Bold', textAlign: 'center', letterSpacing: 0.5, textTransform: 'uppercase', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-6), marginBottom: Platform.OS === 'android' ? verticalScale(-2) : verticalScale(14) }}>
                   {panelFormat ? formatLabel(panelFormat, t) : ''}
                 </Text>
                 <View style={{ alignItems: 'center', marginBottom: Platform.OS === 'android' ? verticalScale(36) : verticalScale(16) }}>
@@ -1003,14 +920,14 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                     onPress={() => { setPanelFormat(null); setPanelRating(0); }}
                     disabled={saving}
                   >
-                    <Text style={{ color: theme.textMuted, fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('cancel')}</Text>
+                    <Text style={{ color: theme.textMuted, fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{t('cancel')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={{ flex: 1, alignItems: 'center', padding: moderateScale(8), borderWidth: 1.5, borderRadius: moderateScale(10), borderColor: theme.secondary, backgroundColor: theme.primary, opacity: saving ? 0.4 : 1 }}
                     onPress={handleAddAgeRating}
                     disabled={saving}
                   >
-                    <Text style={{ color: '#0D0A05', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{saving ? t('saving') : 'Ajouter'}</Text>
+                    <Text style={{ color: '#0D0A05', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' }}>{saving ? t('saving') : 'Ajouter'}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1025,23 +942,23 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                 {ratings.map((r, idx) => (
                   <View key={r.id} style={{ paddingVertical: Platform.OS === 'android' ? verticalScale(4) : verticalScale(8), borderBottomWidth: idx < ratings.length - 1 ? 0.5 : 0, borderColor: theme.textMuted + '40' }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold', flex: 1 }}>
+                        <Text style={{ color: theme.primary, fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold', flex: 1 }}>
                           {isFormatable
                             ? (r.format ? formatLabel(r.format, t) : '—')
                             : (r.drink_age ? `${r.drink_age} ${t('drinkAgeLabel').toLowerCase()}` : '—')}
                         </Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: moderateScale(12) }}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: moderateScale(6) }}>
-                            <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold', width: scale(36), textAlign: 'right' }}>{Number(r.rating).toFixed(1)}/5</Text>
+                            <Text style={{ color: theme.primary, fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel-Bold', width: scale(36), textAlign: 'right' }}>{Number(r.rating).toFixed(1)}/5</Text>
                             <View style={{ marginTop: Platform.OS === 'android' ? verticalScale(-6) : 0 }}>
                               <StarRow rating={r.rating} color={theme.primary} size={Platform.OS === 'android' ? scale(12) : scale(16)} />
                             </View>
                           </View>
                           <TouchableOpacity onPress={() => startEdit(r)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ marginLeft: Platform.OS === 'android' ? scale(8) : 0 }} accessibilityRole="button" accessibilityLabel={t('editBtn')}>
-                            <Text style={{ color: theme.primary, fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(16, 0.3) }}>✎</Text>
+                            <Text style={{ color: theme.primary, fontSize: moderateScale(16, 0.3) }}>✎</Text>
                           </TouchableOpacity>
                           <TouchableOpacity onPress={() => handleDeleteRating(r.id)} disabled={saving} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ marginRight: scale(8), marginLeft: Platform.OS === 'android' ? scale(4) : 0 }} accessibilityRole="button" accessibilityLabel={t('deleteBtn')}>
-                            <Text style={{ color: '#CC4444', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(18, 0.3), fontWeight: 'bold' }}>✕</Text>
+                            <Text style={{ color: '#CC4444', fontSize: moderateScale(18, 0.3), fontWeight: 'bold' }}>✕</Text>
                           </TouchableOpacity>
                         </View>
                     </View>
@@ -1060,7 +977,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
               const availableFormats = ALL_FORMATS.filter(f => !usedFormats.includes(f));
               return (
             <View style={{ marginBottom: Platform.OS === 'android' ? verticalScale(10) : verticalScale(20) }}>
-              <Text style={{ color: theme.textMuted, fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-8), marginBottom: Platform.OS === 'android' ? verticalScale(9) : verticalScale(14) }}>
+              <Text style={{ color: theme.textMuted, fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-8), marginBottom: Platform.OS === 'android' ? verticalScale(9) : verticalScale(14) }}>
                 {isFormatable
                   ? (availableFormats.length === 0 ? t('noFormatAvailableLabel') : t('addFormatBtn'))
                   : t('addAgeBtn')}
@@ -1090,7 +1007,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                         onPress={() => { setPanelFormat(f); setPanelRating(0); }}
                         style={{ borderWidth: 1.5, borderRadius: moderateScale(10), paddingVertical: Platform.OS === 'android' ? moderateScale(5) : moderateScale(8), paddingHorizontal: Platform.OS === 'android' ? moderateScale(10) : moderateScale(14), borderColor: theme.secondary, backgroundColor: theme.primary }}
                       >
-                        <Text style={{ color: '#0D0A05', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3) }}>{formatLabel(f, t)}</Text>
+                        <Text style={{ color: '#0D0A05', fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3) }}>{formatLabel(f, t)}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -1118,7 +1035,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
 
             {/* Commentaire partagé */}
             <View>
-              <Text style={{ color: theme.textMuted, fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-8), marginBottom: verticalScale(10) }}>
+              <Text style={{ color: theme.textMuted, fontSize: moderateScale(11, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, textTransform: 'uppercase', textAlign: 'center', marginTop: Platform.OS === 'android' ? 0 : verticalScale(-8), marginBottom: verticalScale(10) }}>
                 {t('yourComment') ?? 'Mon commentaire'}
               </Text>
               <TextInput
@@ -1147,7 +1064,7 @@ export default function DrinkDetailScreen({ navigation, route }: Props) {
                 onPress={handleRemoveFromCollection}
                 disabled={saving}
               >
-                <Text style={{ color: '#CC4444', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), fontFamily: 'Cinzel' }}>{t('removeFromCollectionBtn')}</Text>
+                <Text style={{ color: '#CC4444', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel' }}>{t('removeFromCollectionBtn')}</Text>
               </TouchableOpacity>
             )}
             </>
@@ -1168,31 +1085,31 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { padding: scale(20), paddingBottom: verticalScale(40) },
   backButton: { marginBottom: verticalScale(16) },
-  backText: { fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3) },
+  backText: { fontSize: moderateScale(16, 0.3) },
   card: { borderRadius: moderateScale(16), padding: moderateScale(14), marginBottom: verticalScale(10) },
-  drinkName: { fontSize: Platform.OS === 'android' ? moderateScale(17, 0.3) : moderateScale(21, 0.3), fontWeight: 'bold', marginBottom: verticalScale(5) },
-  drinkMeta: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), fontWeight: '600', marginBottom: verticalScale(10) },
-  description: { fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(16) : verticalScale(19) },
-  sectionTitle: { fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), fontWeight: '600', marginBottom: verticalScale(10) },
+  drinkName: { fontSize: moderateScale(21, 0.3), fontWeight: 'bold', marginBottom: verticalScale(5) },
+  drinkMeta: { fontSize: moderateScale(12, 0.3), fontWeight: '600', marginBottom: verticalScale(10) },
+  description: { fontSize: moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(16) : verticalScale(19) },
+  sectionTitle: { fontSize: moderateScale(13, 0.3), fontWeight: '600', marginBottom: verticalScale(10) },
   ratingTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: verticalScale(10) },
-  drinkAge: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), fontWeight: '600', fontStyle: 'italic' },
-  commentInput: { borderWidth: 1, borderRadius: moderateScale(10), padding: moderateScale(10), fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), minHeight: verticalScale(80), textAlignVertical: 'top', marginBottom: verticalScale(12) },
+  drinkAge: { fontSize: moderateScale(12, 0.3), fontWeight: '600', fontStyle: 'italic' },
+  commentInput: { borderWidth: 1, borderRadius: moderateScale(10), padding: moderateScale(10), fontSize: moderateScale(13, 0.3), minHeight: verticalScale(80), textAlignVertical: 'top', marginBottom: verticalScale(12) },
   commentView: { borderLeftWidth: 3, paddingLeft: scale(10), paddingVertical: verticalScale(5), marginBottom: verticalScale(12) },
-  commentText: { fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(16) : verticalScale(19), fontStyle: 'italic' },
+  commentText: { fontSize: moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(16) : verticalScale(19), fontStyle: 'italic' },
   saveButton: { borderRadius: moderateScale(12), padding: Platform.OS === 'android' ? moderateScale(8) : moderateScale(11), alignItems: 'center', borderWidth: 1.5, borderColor: '#8B6914' },
-  saveButtonText: { color: '#0D0A05', fontWeight: 'bold', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3) },
+  saveButtonText: { color: '#0D0A05', fontWeight: 'bold', fontSize: moderateScale(13, 0.3) },
   cancelNew: { marginTop: verticalScale(8), alignItems: 'center', padding: moderateScale(6) },
   ratingCol: { flex: 1, alignItems: 'center', paddingVertical: verticalScale(3) },
-  ratingColLabel: { fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, marginBottom: verticalScale(5), textTransform: 'uppercase', textAlign: 'center' },
-  ratingColValue: { fontSize: Platform.OS === 'android' ? moderateScale(17, 0.3) : moderateScale(22, 0.3), fontFamily: 'Cinzel-Bold', lineHeight: Platform.OS === 'android' ? verticalScale(21) : verticalScale(26), textAlign: 'center' },
-  ratingColStar: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(17), letterSpacing: 2, marginTop: verticalScale(2), includeFontPadding: false } as any,
-  ratingColCount: { fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3), marginTop: verticalScale(12) },
-  ratingColEmpty: { fontSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : moderateScale(18, 0.3), marginTop: verticalScale(3) },
+  ratingColLabel: { fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel', letterSpacing: 0.5, marginBottom: verticalScale(5), textTransform: 'uppercase', textAlign: 'center' },
+  ratingColValue: { fontSize: moderateScale(22, 0.3), fontFamily: 'Cinzel-Bold', lineHeight: Platform.OS === 'android' ? verticalScale(21) : verticalScale(26), textAlign: 'center' },
+  ratingColStar: { fontSize: moderateScale(13, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(17), letterSpacing: 2, marginTop: verticalScale(2), includeFontPadding: false } as any,
+  ratingColCount: { fontSize: moderateScale(14, 0.3), marginTop: verticalScale(12) },
+  ratingColEmpty: { fontSize: moderateScale(18, 0.3), marginTop: verticalScale(3) },
   ratingColDivider: { width: 1, marginVertical: verticalScale(4) },
   communityComment: { paddingVertical: verticalScale(10) },
   addAgeBtn: { borderWidth: 1, borderRadius: moderateScale(12), padding: moderateScale(11), alignItems: 'center', marginBottom: verticalScale(12) },
   addAgeBtnText: { fontWeight: '600', fontSize: moderateScale(12, 0.3) },
   ageInputRow: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(10), marginBottom: verticalScale(12) },
-  ageLabel: { fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), fontWeight: '600', fontFamily: 'Cinzel' },
-  ageInput: { borderWidth: 1.5, borderRadius: moderateScale(8), paddingVertical: verticalScale(5), paddingHorizontal: scale(10), fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), minWidth: scale(70), textAlign: 'center' },
+  ageLabel: { fontSize: moderateScale(12, 0.3), fontWeight: '600', fontFamily: 'Cinzel' },
+  ageInput: { borderWidth: 1.5, borderRadius: moderateScale(8), paddingVertical: verticalScale(5), paddingHorizontal: scale(10), fontSize: moderateScale(12, 0.3), minWidth: scale(70), textAlign: 'center' },
 });

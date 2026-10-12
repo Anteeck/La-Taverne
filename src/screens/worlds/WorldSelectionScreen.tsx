@@ -1,6 +1,5 @@
 ﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Text,
   TouchableOpacity,
   StyleSheet,
   View,
@@ -13,6 +12,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import Svg, { Image as SvgImage, Defs, Filter, FeColorMatrix } from 'react-native-svg';
 import { getAvatarSource } from '../../lib/avatars';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,11 +23,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLang } from '../../contexts/LanguageContext';
 import { RootStackParamList } from '../../navigation';
 import TourOverlay, { TourStep } from '../../components/TourOverlay';
-import { hasSeenTour, markTourSeen, setForceTour, isForceTour } from '../../lib/tour';
+import { hasSeenTour, markTourSeen, setForceTour, isForceTour, setForceXpIntro } from '../../lib/tour';
 import { isCreatorAccount } from '../../lib/creator';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useBadgeNotification } from '../../contexts/BadgeNotificationContext';
 import { resetOnboardingDone } from '../../lib/onboarding';
+import { TERMS_OF_USE_URL, PRIVACY_POLICY_URL, openExternalLink } from '../../lib/legalLinks';
 import { scale, verticalScale, moderateScale } from '../../lib/responsive';
 import { useCountry } from '../../contexts/CountryContext';
 import { useTaverneAlert } from '../../contexts/TaverneAlertContext';
@@ -44,6 +45,15 @@ import { currentMonthKey } from '../../lib/quests';
 import { withTimeout } from '../../lib/withTimeout';
 
 const { width } = Dimensions.get('window');
+
+// Position de la phrase de la bannière sur Android, calculée d'après l'image réellement affichée
+// (Banner_Taverne.png = 612×408, resizeMode contain dans une boîte width × verticalScale(250)) :
+// selon la forme de l'écran l'image est limitée par la hauteur OU par la largeur, donc un simple
+// `bottom` fixe la décalait sur d'autres téléphones. 0.732 = fraction de la hauteur de l'image où
+// se trouve le bas du texte (identique au réglage validé : 67 sous 250 sur un écran de 844).
+const BANNER_BOX_H = verticalScale(250);
+const BANNER_IMG_H = Math.min(BANNER_BOX_H, width / (612 / 408));
+const ANDROID_TAGLINE_BOTTOM = 250 - ((BANNER_BOX_H - BANNER_IMG_H) / 2 + BANNER_IMG_H * 0.732);
 
 const LANTERN_H = verticalScale(90);
 const PIVOT = LANTERN_H / 2;
@@ -81,7 +91,7 @@ const wtStyles = StyleSheet.create({
   },
   label: {
     color: '#E8D9B0',
-    fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3),
+    fontSize: moderateScale(12, 0.3),
     fontFamily: 'Cinzel-Bold',
     letterSpacing: Platform.OS === 'android' ? 1 : 1.2,
     textAlign: 'center',
@@ -89,7 +99,7 @@ const wtStyles = StyleSheet.create({
   },
   title: {
     color: '#F5ECD7',
-    fontSize: Platform.OS === 'android' ? moderateScale(28, 0.3) : moderateScale(33, 0.3),
+    fontSize: moderateScale(33, 0.3),
     fontFamily: 'Cinzel-Bold',
     letterSpacing: Platform.OS === 'android' ? 1.5 : 1.8,
     textAlign: 'center',
@@ -100,14 +110,14 @@ const wtStyles = StyleSheet.create({
   },
   diamond: {
     color: '#C8A050',
-    fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3),
+    fontSize: moderateScale(12, 0.3),
     fontFamily: 'Cinzel',
     marginVertical: Platform.OS === 'android' ? verticalScale(1) : verticalScale(2),
     opacity: 0.97,
   },
   tagline: {
     color: '#C8A050',
-    fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(10, 0.3),
+    fontSize: moderateScale(10, 0.3),
     fontFamily: 'Cinzel-Bold',
     fontStyle: 'italic',
     textAlign: 'center',
@@ -236,6 +246,13 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
   // 10/09/2026.
   const isMounted = useRef(true);
   useEffect(() => { return () => { isMounted.current = false; }; }, []);
+  // Marqué à true dès que le tuto "world_selection" se termine par un vrai moyen (fin naturelle,
+  // Passer, ou choix du monde) — protège contre le .then() de hasSeenTour ci-dessous, qui peut
+  // résoudre APRÈS ce moment (round-trip Supabase) avec sa valeur `seen=false` figée au moment de
+  // l'appel : sans ce ref, il rouvrait le tuto juste après que l'utilisateur ait choisi son monde
+  // (un nouveau compte n'a jamais tours_seen en local, donc ce round-trip est quasi systématique).
+  // Signalé le 12/09/2026.
+  const tourHandledRef = useRef(false);
   function openTourLater(delay: number) {
     const id = setTimeout(() => { if (isMounted.current) setTourVisible(true); }, delay);
     tourTimersRef.current.push(id);
@@ -260,6 +277,14 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
   // taps sur les cartes de monde pendant une courte fenêtre après le passage en pickExtraMode.
   const pickExtraModeEnteredAtRef = useRef(0);
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
+  // Message en ligne (pas showAlert) : les liens légaux sont dans la modale d'abonnement, et une
+  // 2e <Modal> (l'alerte) par-dessus fige l'app sur iOS.
+  const [legalLinkFailed, setLegalLinkFailed] = useState(false);
+  useEffect(() => { if (!subModal) setLegalLinkFailed(false); }, [subModal]);
+  function openLegalLink(url: string) {
+    setLegalLinkFailed(false);
+    openExternalLink(url).then(ok => { if (!ok) setLegalLinkFailed(true); });
+  }
 
   const displayWorld = (profile?.chosen_world ?? route.params?.chosenWorld) as 'beer' | 'whisky' | 'rum' | undefined;
 
@@ -313,7 +338,16 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
 
   useEffect(() => {
     hasSeenTour('world_selection', user?.id).then((seen) => {
-      if (!seen && isMounted.current) openTourLater(600);
+      if (seen || tourHandledRef.current || !isMounted.current) return;
+      // Pas openTourLater() ici : son setTimeout ne revérifie que isMounted au moment de sonner,
+      // pas tourHandledRef — insuffisant quand confirmChooseWorld() (network) prend PLUS de temps
+      // que ce hasSeenTour() lui-même et termine APRÈS que ce minuteur ait été programmé. On
+      // revérifie donc aussi tourHandledRef au moment où le minuteur sonne, pas seulement avant
+      // de le programmer. Signalé le 12/09/2026 (le fix précédent ne couvrait pas ce cas).
+      const id = setTimeout(() => {
+        if (isMounted.current && !tourHandledRef.current) setTourVisible(true);
+      }, 600);
+      tourTimersRef.current.push(id);
     });
   }, [user?.id]);
 
@@ -345,6 +379,7 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
   }, []);
 
   function finishTour() {
+    tourHandledRef.current = true;
     setTourVisible(false);
     markTourSeen('world_selection', user?.id);
   }
@@ -370,6 +405,14 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
     // premier choix de monde (pickExtraModeEnteredAtRef reste à 0, jamais dans cette fenêtre).
     // Signalé le 11/09/2026.
     if (pickExtraMode && Date.now() - pickExtraModeEnteredAtRef.current < 600) return;
+    // Dès que l'utilisateur interagit avec le choix de monde, la vérification hasSeenTour du
+    // montage (voir plus haut) devient obsolète : le setTimeout qu'elle a pu programmer (600ms)
+    // vérifie déjà tourHandledRef à son déclenchement, MAIS si confirmChooseWorld() met plus de
+    // 600ms à répondre (réseau), ce minuteur peut sonner AVANT que finishTour() n'ait eu la
+    // chance de positionner ce ref — rouvrant brièvement le tuto pendant l'attente réseau. On le
+    // positionne donc ici aussi, dès le tap, bien avant tout appel réseau — le seul chemin encore
+    // plus rapide que ce setTimeout. Signalé le 12/09/2026 (2e round, le 1er fix ne suffisait pas).
+    tourHandledRef.current = true;
     setTourResumeIndex(tourSteps.findIndex(s => s.key === 'choice'));
     setTourVisible(false);
     setConfirmWorld(slug);
@@ -394,17 +437,27 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
         const { error } = await withTimeout(Promise.resolve(supabase.from('profiles').update({ chosen_world: confirmWorld }).eq('id', profile!.id)), 15000);
         updateError = error;
       }
-      if (!isMounted.current) return;
       // confirmWorld pilote une <Modal> — afficher showAlert (elle aussi une <Modal>)
       // pendant qu'elle est ouverte fige l'app sur iOS. On la ferme avant toute erreur.
-      if (updateError) { setConfirmWorld(null); showAlert(t('error'), t('saveWorldChoiceError')); return; }
+      // isMounted borné à cette seule branche (pas un early-return global juste après l'update) :
+      // le chemin de succès ci-dessous doit continuer même si l'écran a été démonté entre-temps,
+      // voir le commentaire sur finishTour() plus bas.
+      if (updateError) { if (isMounted.current) { setConfirmWorld(null); showAlert(t('error'), t('saveWorldChoiceError')); } return; }
       await refreshProfile();
-      if (!isMounted.current) return;
       const slug = confirmWorld;
+      // finishTour() (donc markTourSeen()) DOIT s'exécuter même si ce composant a été démonté
+      // entre-temps : refreshProfile() -> fetchProfile() met profileLoading=true le temps de
+      // la requête, ce qui fait basculer TOUTE l'app sur l'écran de chargement global (voir
+      // navigation/index.tsx, condition `session && profileLoading`) — démontant cet écran puis
+      // le remontant à la fin. markTourSeen() n'a rien à voir avec le cycle de vie React (pas un
+      // setState) ; le garder derrière isMounted faisait perdre l'appel à chaque fois que ce
+      // remount survenait pendant la fenêtre réseau, laissant tours_seen vide et rejouant le
+      // tuto en entier au remount suivant (sans l'étape de choix, chosen_world étant déjà
+      // enregistré) — signalé le 13/09/2026, diagnostiqué via logs [TOUR-DEBUG].
+      finishTour();
+      if (!isMounted.current) return;
       setConfirmWorld(null);
       setPickExtraMode(false);
-      finishTour();
-      markTourSeen('world_selection', user?.id);
       const worldName = slug === 'beer' ? t('worldBeer') : slug === 'whisky' ? t('worldWhisky') : t('worldRhum');
       navigation.navigate('DrinkList', { worldSlug: slug, worldName });
     } catch { if (isMounted.current) { setConfirmWorld(null); showAlert(t('error'), t('saveWorldChoiceError')); } }
@@ -596,10 +649,13 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
       if (!isMounted.current) return;
       if (activePlan) {
         await refreshProfile();
+        // showAlert (pas un setState de cet écran) doit s'afficher même si refreshProfile() a
+        // fait démonter cet écran entre-temps (voir le commentaire sur finishTour() plus haut) —
+        // sinon l'utilisateur ne voit jamais la confirmation d'un achat pourtant bien restauré.
+        showAlert('✓', t('purchaseRestoredMsg'));
         if (!isMounted.current) return;
         setSubModal(false);
         setSelectedPlan(null);
-        showAlert('✓', t('purchaseRestoredMsg'));
       } else {
         setSubModal(false);
         showAlert(t('noPurchaseTitle'), t('noActiveSubscriptionMsg'));
@@ -705,8 +761,8 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
   // remesure 80ms après) alors que rien n'avait changé dans le tuto lui-même. Audit
   // performance du 07/09/2026.
   const tourSteps: TourStep[] = useMemo(() => [
-    { key: 'profile', ref: avatarRef, text: t('tourProfile'), spotlightOffsetY: Platform.OS === 'android' ? verticalScale(0) : 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
-    { key: 'worlds', ref: worldsRef, text: t('tourWorlds'), tooltipPlacement: 'top', tooltipY: Platform.OS === 'android' ? verticalScale(45) : undefined, spotlightHeightAdjust: Platform.OS === 'android' ? verticalScale(-60) : 0, spotlightOffsetY: Platform.OS === 'android' ? verticalScale(0) : 0, textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined },
+    { key: 'profile', ref: avatarRef, text: t('tourProfile'), spotlightOffsetY: Platform.OS === 'android' ? verticalScale(0) : 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
+    { key: 'worlds', ref: worldsRef, text: t('tourWorlds'), tooltipPlacement: 'top', tooltipY: Platform.OS === 'android' ? verticalScale(45) : undefined, spotlightHeightAdjust: Platform.OS === 'android' ? verticalScale(-60) : 0, spotlightOffsetY: Platform.OS === 'android' ? verticalScale(0) : 0, textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined },
     ...((((!profile?.chosen_world && !pickWorldsMode)) || isForceTour() || pickExtraMode) ? [{
       key: 'choice',
       ref: worldsRef,
@@ -714,7 +770,7 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
       tooltipPlacement: 'top',
       choicesOffsetY: Platform.OS === 'android' ? verticalScale(0) : 0,
       tooltipY: pickExtraMode ? (Platform.OS === 'android' ? verticalScale(180) : 180) : (Platform.OS === 'android' ? verticalScale(55) : undefined),
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
       choices: pickExtraMode
         ? [
             ...(profile?.chosen_world !== 'beer'   ? [{ ref: beerRef,   onPress: () => chooseWorld('beer'),   accessibilityLabel: t('worldBeer')   }] : []),
@@ -925,6 +981,12 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
             <TouchableOpacity style={styles.devTourBtn} onPress={() => showBadge({ id: 'test', name: 'Premier Verre', description: 'Tu as ajouté ta première bière à ta collection !', icon: 'beer_1', xp_reward: 50 } as any)}>
               <Text style={styles.devTourBtnText}>🏆</Text>
             </TouchableOpacity>
+            <TouchableOpacity style={styles.devTourBtn} onPress={() => {
+              setForceXpIntro(true);
+              showAlert('✓', 'Ajoute une boisson (bouton "Ajouter") : le tutoriel XP s\'affichera juste après, même si tu en as déjà collecté.');
+            }}>
+              <Text style={styles.devTourBtnText}>🎉 XP</Text>
+            </TouchableOpacity>
           </View>
         )}
       </SafeAreaView>
@@ -1100,7 +1162,38 @@ export default function WorldSelectionScreen({ navigation, route }: Props) {
               </TouchableOpacity>
             ))}
 
-            <View style={[styles.confirmBtns, { marginTop: verticalScale(20) }]}>
+            {/* Mentions obligatoires (règle App Store 3.1.2, refus du 20/09/2026) : renouvellement
+                automatique + liens Conditions d'utilisation / Confidentialité, visibles AVANT de
+                valider l'achat. L'EULA standard d'Apple n'a de sens que sur iOS. */}
+            <View style={styles.subLegalWrap}>
+              <Text style={styles.subLegalText}>
+                {Platform.OS === 'ios' ? t('subRenewalNoteIos') : t('subRenewalNoteAndroid')}
+              </Text>
+              <View style={styles.subLegalLinks}>
+                {Platform.OS === 'ios' && (
+                  <>
+                    <Text
+                      style={styles.subLegalLink}
+                      onPress={() => openLegalLink(TERMS_OF_USE_URL)}
+                      accessibilityRole="link"
+                    >
+                      {t('termsOfUseLink')}
+                    </Text>
+                    <Text style={styles.subLegalText}> · </Text>
+                  </>
+                )}
+                <Text
+                  style={styles.subLegalLink}
+                  onPress={() => openLegalLink(PRIVACY_POLICY_URL)}
+                  accessibilityRole="link"
+                >
+                  {t('privacyPolicyLink')}
+                </Text>
+              </View>
+              {legalLinkFailed && <Text style={styles.subLegalError}>{t('openLinkError')}</Text>}
+            </View>
+
+            <View style={[styles.confirmBtns, { marginTop: verticalScale(14) }]}>
               <TouchableOpacity style={styles.confirmCancel} onPress={() => { setSubModal(false); setSelectedPlan(null); }}>
                 <Text style={styles.confirmCancelText}>{t('cancel')}</Text>
               </TouchableOpacity>
@@ -1223,26 +1316,26 @@ const styles = StyleSheet.create({
   avatarRing: { position: 'absolute', top: Platform.OS === 'android' ? verticalScale(-6) : 0, width: scale(70), height: scale(79), alignItems: 'center', justifyContent: 'center', zIndex: 11 },
   avatarImg: { width: '100%', height: '100%' },
   avatarEmoji: { fontSize: moderateScale(20, 0.3) },
-  profileName: { fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', color: '#FFFFFF', letterSpacing: 1, textAlign: 'center' },
+  profileName: { fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel-Bold', color: '#FFFFFF', letterSpacing: 1, textAlign: 'center' },
   levelBadge: { backgroundColor: 'rgba(245,166,35,0.2)', borderRadius: moderateScale(10), paddingHorizontal: scale(8), paddingVertical: verticalScale(2), borderWidth: 1, borderColor: '#F5A623' },
-  levelBadgeText: { color: '#F5A623', fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
+  levelBadgeText: { color: '#F5A623', fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
   xpRow: { flexDirection: 'row', justifyContent: 'space-between', width: Platform.OS === 'android' ? scale(180) : scale(170), marginLeft: scale(-5), marginTop: Platform.OS === 'android' ? verticalScale(-6) : 0 },
   xpBarBg: { height: 2, width: Platform.OS === 'android' ? scale(90) : scale(110), backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 2, overflow: 'hidden' },
   xpBarFill: { height: '100%', backgroundColor: '#F5A623', borderRadius: 2 },
-  xpText: { fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(10, 0.3), color: '#F5A623', fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
+  xpText: { fontSize: moderateScale(10, 0.3), color: '#F5A623', fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
 
   bannerContainer: { alignItems: 'center', paddingTop: verticalScale(6) },
   banner: { width: width, height: verticalScale(250) },
   bannerTagline: {
-    position: 'absolute', bottom: Platform.OS === 'android' ? verticalScale(70) : verticalScale(65), alignSelf: 'center',
-    fontFamily: 'Cinzel-Bold', fontWeight: 'bold', fontSize: Platform.OS === 'ios' ? moderateScale(7, 0.3) : moderateScale(5.5, 0.3), color: '#1A0A00',
+    position: 'absolute', bottom: Platform.OS === 'android' ? ANDROID_TAGLINE_BOTTOM : verticalScale(65), alignSelf: 'center',
+    fontFamily: 'Cinzel-Bold', fontWeight: 'bold', fontSize: moderateScale(7, 0.3), color: '#1A0A00',
     letterSpacing: 1.5, textAlign: 'center',
   },
 
   centerArea: { flex: 1, justifyContent: 'flex-start', gap: moderateScale(4), overflow: 'hidden', marginTop: verticalScale(-20) },
   worldTouch: { width: width, height: verticalScale(170), overflow: 'hidden' },
   worldLevel: { position: 'absolute', bottom: verticalScale(10), alignSelf: 'center', borderWidth: 1, borderRadius: moderateScale(8), paddingHorizontal: Platform.OS === 'android' ? scale(5) : scale(8), paddingVertical: Platform.OS === 'android' ? verticalScale(1) : verticalScale(2) },
-  worldLevelText: { fontSize: Platform.OS === 'android' ? moderateScale(7, 0.3) : moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
+  worldLevelText: { fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel-Bold', letterSpacing: 1 },
   worldBtn: { width: '100%', height: '100%' },
   mascot: { position: 'absolute', left: scale(4), bottom: 0, width: scale(160), height: scale(165) },
   mascotBeer: { bottom: verticalScale(-62), width: scale(280), height: scale(280), left: scale(-40) },
@@ -1270,14 +1363,19 @@ const styles = StyleSheet.create({
   confirmHeaderLine: { flex: 1, height: 1, backgroundColor: '#C8A96E44' },
   confirmHeaderIcon: { fontSize: moderateScale(18, 0.3) },
   confirmMascot: { width: scale(100), height: scale(100), marginVertical: verticalScale(6) },
-  confirmTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(16, 0.3), textAlign: 'center', marginBottom: verticalScale(8), letterSpacing: 1 },
-  confirmDesc: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3), textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(18), marginBottom: verticalScale(8) },
-  confirmWarning: { color: '#7A6A4E', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(11, 0.3), textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(16), marginBottom: verticalScale(14), fontStyle: 'italic' },
+  confirmTitle: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(16, 0.3), textAlign: 'center', marginBottom: verticalScale(8), letterSpacing: 1 },
+  confirmDesc: { color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(12, 0.3), textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(14) : verticalScale(18), marginBottom: verticalScale(8) },
+  confirmWarning: { color: '#7A6A4E', fontSize: moderateScale(11, 0.3), textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(16), marginBottom: verticalScale(14), fontStyle: 'italic' },
+  subLegalWrap: { alignItems: 'center', marginTop: verticalScale(12), paddingHorizontal: scale(8) },
+  subLegalText: { color: 'rgba(200,169,110,0.75)', fontFamily: 'Cinzel', fontSize: moderateScale(9, 0.3), textAlign: 'center', lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(14) },
+  subLegalLinks: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: verticalScale(4) },
+  subLegalLink: { color: '#C8A96E', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(9, 0.3), textDecorationLine: 'underline' },
+  subLegalError: { color: '#CC4444', fontFamily: 'Cinzel', fontSize: moderateScale(9, 0.3), textAlign: 'center', marginTop: verticalScale(4) },
   confirmBtns: { flexDirection: 'row', gap: moderateScale(10), width: '100%' },
   confirmCancel: { flex: 1, borderWidth: 1, borderColor: 'rgba(200,100,100,0.5)', borderRadius: moderateScale(10), padding: moderateScale(10), alignItems: 'center' },
-  confirmCancelText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3) },
+  confirmCancelText: { color: 'rgba(200,100,100,0.8)', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
   confirmValidate: { flex: 1, backgroundColor: '#C8A96E', borderRadius: moderateScale(10), padding: moderateScale(10), alignItems: 'center', borderWidth: 1, borderColor: '#8B6914' },
-  confirmValidateText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3) },
+  confirmValidateText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(12, 0.3) },
 
   lockBadge: {
     position: 'absolute', top: '50%', left: '50%',

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { AppState, Image, View } from 'react-native';
+import { AppState, Image, Platform, View } from 'react-native';
+import * as NavigationBar from 'expo-navigation-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Asset } from 'expo-asset';
 import * as Font from 'expo-font';
@@ -138,8 +139,8 @@ const PRELOAD = [
 ];
 
 const TRACKS = [
-  require('./Musique/Verres de chêne.mp3'),
-  require('./Musique/Musique 2 La Taverne.mp3'),
+  require('./Musique/verres_de_chene.mp3'),
+  require('./Musique/musique_2_la_taverne.mp3'),
 ];
 
 function AppInner() {
@@ -148,6 +149,7 @@ function AppInner() {
   const soundEnabledRef = useRef(soundEnabled);
   const trackIndexRef = useRef(0);
   const isSwitchingRef = useRef(false);
+  const fadeIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const player = useAudioPlayer(TRACKS[0]);
 
   useEffect(() => {
@@ -155,13 +157,33 @@ function AppInner() {
     player.muted = !soundEnabled;
   }, [soundEnabled, player]);
 
+  // Barre de navigation Android masquée (mode immersif) — 'overlay-swipe' : un glissement depuis
+  // le bord bas la fait réapparaître temporairement (retour/accueil) au lieu de la retirer
+  // définitivement. Pas d'effet sur iOS (pas de concept équivalent). Demandé le 17/09/2026.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    NavigationBar.setVisibilityAsync('hidden').catch(() => {});
+    NavigationBar.setBehaviorAsync('overlay-swipe').catch(() => {});
+  }, []);
+
   useEffect(() => {
     async function startMusic() {
-      await setAudioModeAsync({ playsInSilentMode: true });
-      player.loop = false;
-      player.volume = 0.6;
-      player.muted = !soundEnabledRef.current;
-      player.play();
+      try {
+        // playsInSilentMode: false — la musique se coupe quand l'interrupteur physique
+        // silencieux/sonnerie de l'iPhone est activé, au lieu de l'ignorer (comportement
+        // d'origine pensé pour une app de lecture audio dédiée, pas adapté ici). Sans effet sur
+        // Android (pas d'interrupteur physique équivalent). Demandé le 17/09/2026.
+        await setAudioModeAsync({ playsInSilentMode: false });
+        player.loop = false;
+        player.volume = 0.6;
+        player.muted = !soundEnabledRef.current;
+        player.play();
+      } catch {
+        // iOS peut refuser d'activer la session audio (appel en cours, accessoire Bluetooth qui
+        // se connecte, etc.) — sans ce try/catch, l'échec partait en promesse rejetée non gérée
+        // et plantait l'app au lancement. Signalé via Sentry (crash prod) le 17/09/2026 : pas de
+        // musique plutôt qu'un crash si ça se reproduit.
+      }
     }
     startMusic();
 
@@ -169,18 +191,38 @@ function AppInner() {
       if (!isSwitchingRef.current && player.duration > 0 && player.currentTime >= player.duration - 2.0) {
         isSwitchingRef.current = true;
         trackIndexRef.current = (trackIndexRef.current + 1) % TRACKS.length;
+        // Fondu en ouverture uniquement sur le 2e morceau (musique_2_la_taverne), demandé le
+        // 13/09/2026 — le 1er reste en volume direct (déjà en place, pas concerné).
+        const isSecondTrack = trackIndexRef.current === 1;
         player.replace(TRACKS[trackIndexRef.current]);
         player.loop = false;
-        player.volume = 0.6;
+        player.volume = isSecondTrack ? 0 : 0.6;
         player.muted = !soundEnabledRef.current;
         setTimeout(() => {
           player.play();
           isSwitchingRef.current = false;
+          if (isSecondTrack) {
+            if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+            const fadeSteps = 20;
+            const fadeStepMs = 1500 / fadeSteps;
+            let step = 0;
+            fadeIntervalRef.current = setInterval(() => {
+              step++;
+              player.volume = Math.min(0.6, (0.6 * step) / fadeSteps);
+              if (step >= fadeSteps && fadeIntervalRef.current) {
+                clearInterval(fadeIntervalRef.current);
+                fadeIntervalRef.current = null;
+              }
+            }, fadeStepMs);
+          }
         }, 300);
       }
     }, 500);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (fadeIntervalRef.current) clearInterval(fadeIntervalRef.current);
+    };
   }, []);
 
   useEffect(() => {

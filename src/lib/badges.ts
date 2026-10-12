@@ -1,4 +1,4 @@
-import { normalizeCountry } from './countries';
+import { normalizeCountry, countryIncludes } from './countries';
 
 const BEER_BADGE_IMAGES: Record<string, any> = {
   badge1_beer:  require('../../assets/badges_beer/badge1_beer.png'),
@@ -92,6 +92,17 @@ export function getCountryBadgesForWorld(worldSlug: string, userCountry: string 
 // (trouvé par l'audit du 05/09/2026). 'all_worlds_ratings' n'est pas géré ici : il a besoin
 // d'un compte par monde (worldCounts), pas d'une seule liste de boissons — traité à part par
 // l'appelant.
+// Ordre d'affichage voulu : badge1, badge2, ... badge12 (dans cet ordre numérique, pas
+// alphabétique — "badge10" trierait sinon avant "badge2"), puis badge_all_X en dernier (le
+// badge "3 mondes" conclut la progression). Sans ce tri, les requêtes badges.select('*') sans
+// .order() renvoient les lignes dans un ordre physique quasi aléatoire côté Postgres (constaté :
+// badge1, badge2, badge3, badge5, badge9, badge_all, badge4, badge8, badge6...) — signalé le
+// 13/09/2026.
+export function badgeSortKey(icon: string): number {
+  const m = icon.match(/^badge(\d+)/);
+  return m ? parseInt(m[1], 10) : Infinity;
+}
+
 export function computeBadgeCurrent(
   triggerType: string | undefined,
   drinks: { country: string | null; style_category: string | null }[],
@@ -107,8 +118,8 @@ export function computeBadgeCurrent(
     case 'unique_countries':
       return new Set(drinks.map(d => normalizeCountry(d.country)).filter(Boolean)).size;
     case 'home_country': {
-      const badgeCountry = normalizeCountry(opts.filterCountry ?? opts.userCountry ?? null);
-      return badgeCountry ? drinks.filter(d => normalizeCountry(d.country) === badgeCountry).length : 0;
+      const badgeCountry = opts.filterCountry ?? opts.userCountry ?? null;
+      return badgeCountry ? drinks.filter(d => countryIncludes(d.country, badgeCountry)).length : 0;
     }
     case 'app_visits':
       return opts.loginDaysCount ?? 0;

@@ -1,8 +1,9 @@
 ﻿import React, { useEffect, useRef, useState, useMemo } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, ImageBackground,
+  View, StyleSheet, TouchableOpacity, ImageBackground,
   ScrollView, Image, ActivityIndicator, Dimensions, Platform,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import Svg, { Image as SvgImage, Defs, Filter, FeColorMatrix } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,12 +12,12 @@ import { RootStackParamList } from '../../navigation';
 import { useLang } from '../../contexts/LanguageContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { getBadgeImage } from '../../lib/badges';
+import { getBadgeImage, badgeSortKey } from '../../lib/badges';
 import { useCountry } from '../../contexts/CountryContext';
 import { getMonthlyQuests } from '../../lib/quests';
 import { countForQuestDelta, getMonthlyQuestBaselineDrinks, getWeeklyQuestDrinks, DrinkDetail } from '../../lib/questRewards';
 import { WeeklyCountdown, MonthlyCountdown } from '../../components/CountdownText';
-import { translateCountry, normalizeCountry } from '../../lib/countries';
+import { translateCountry, normalizeCountry, countryIncludes } from '../../lib/countries';
 import { stripGenericProducerPrefix } from '../../lib/breweryDisplay';
 import { useBadgeNotification } from '../../contexts/BadgeNotificationContext';
 import TourOverlay, { TourStep } from '../../components/TourOverlay';
@@ -46,13 +47,14 @@ type BadgeInfo = {
   trigger_type?: string;
   trigger_value?: number;
   filter_country?: string | null;
+  restrict_to_own_country?: boolean;
 };
 
 async function fetchBadgesWithTranslations(lang: string): Promise<BadgeInfo[]> {
-  const { data: badgesData } = await supabase.from('badges').select('id,icon,name,description,objective,trigger_type,trigger_value,filter_country');
+  const { data: badgesData } = await supabase.from('badges').select('id,icon,name,description,objective,trigger_type,trigger_value,filter_country,restrict_to_own_country');
   const base = badgesData ?? [];
   if (lang === 'fr' || base.length === 0) {
-    return base.map((b: any) => ({ icon: b.icon, name: b.name, description: b.description, objective: b.objective, trigger_type: b.trigger_type, trigger_value: b.trigger_value, filter_country: b.filter_country ?? null }));
+    return base.map((b: any) => ({ icon: b.icon, name: b.name, description: b.description, objective: b.objective, trigger_type: b.trigger_type, trigger_value: b.trigger_value, filter_country: b.filter_country ?? null, restrict_to_own_country: b.restrict_to_own_country ?? true }));
   }
   const ids = base.map((b: any) => b.id);
   const { data: trData } = await supabase
@@ -71,6 +73,7 @@ async function fetchBadgesWithTranslations(lang: string): Promise<BadgeInfo[]> {
       trigger_type: b.trigger_type,
       trigger_value: b.trigger_value,
       filter_country: b.filter_country ?? null,
+      restrict_to_own_country: b.restrict_to_own_country ?? true,
     };
   });
 }
@@ -133,8 +136,8 @@ export default function QuestsScreen({ navigation, route }: Props) {
   const { worldBadgeInfos, BADGE_IMAGES, BADGE_URIS } = useMemo(() => {
     const infos = allBadges.filter(b =>
       b.icon?.includes(`_${worldSlug}`) &&
-      (!b.filter_country || normalizeCountry(b.filter_country) === normalizeCountry(userCountry))
-    );
+      (!b.filter_country || b.restrict_to_own_country === false || normalizeCountry(b.filter_country) === normalizeCountry(userCountry))
+    ).sort((a, b) => badgeSortKey(a.icon) - badgeSortKey(b.icon));
     const images: Record<string, any> = Object.fromEntries(infos.map(b => [b.icon, getBadgeImage(b.icon)]));
     const uris: Record<string, string> = Object.fromEntries(
       Object.entries(images).map(([k, src]) => [k, Image.resolveAssetSource(src as any)?.uri ?? ''])
@@ -390,7 +393,7 @@ export default function QuestsScreen({ navigation, route }: Props) {
       text: `${t('tourQuestsPart1')} ${t('questsWord')} ${t('tourQuestsPart2')} ${t('badgesWord')} ${t('tourQuestsPart3')}`,
       tooltipPlacement: 'bottom',
       spotlightOffsetY: Platform.OS === 'android' ? verticalScale(45) : 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     {
       key: 'qFilters',
@@ -400,7 +403,7 @@ export default function QuestsScreen({ navigation, route }: Props) {
       tooltipPlacement: 'bottom',
       spotlightHeightAdjust: Platform.OS === 'android' ? verticalScale(-5) : verticalScale(-10),
       spotlightOffsetY: 0,
-      textSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : undefined,
+      textSize: Platform.OS === 'android' ? moderateScale(14, 0.3) : undefined,
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [t]);
@@ -630,9 +633,9 @@ export default function QuestsScreen({ navigation, route }: Props) {
                           case 'unique_styles':    current = new Set(drinkDetails.map(d => d.styleCategory).filter(Boolean)).size; break;
                           case 'unique_countries': current = new Set(drinkDetails.map(d => normalizeCountry(d.country)).filter(Boolean)).size; break;
                           case 'home_country': {
-                            const badgeCountry = normalizeCountry(info.filter_country ?? userCountry);
-                            current = badgeCountry
-                              ? drinkDetails.filter(d => normalizeCountry(d.country) === badgeCountry).length
+                            const badgeCountry = info.filter_country ?? userCountry;
+                            current = normalizeCountry(badgeCountry)
+                              ? drinkDetails.filter(d => countryIncludes(d.country, badgeCountry)).length
                               : 0;
                             break;
                           }
@@ -658,7 +661,7 @@ export default function QuestsScreen({ navigation, route }: Props) {
               <ActivityIndicator color="#F5A623" size="large" style={{ marginTop: 40 }} />
             ) : loadError ? (
               <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
-                <Text style={{ color: '#9A8060', fontSize: 14, textAlign: 'center' }}>{t('dataLoadError')}</Text>
+                <Text style={{ color: '#9A8060', fontSize: moderateScale(14, 0.3), textAlign: 'center' }}>{t('dataLoadError')}</Text>
                 <TouchableOpacity
                   onPress={() => {
                     setLoadError(false);
@@ -668,7 +671,7 @@ export default function QuestsScreen({ navigation, route }: Props) {
                   }}
                   style={{ backgroundColor: '#F5A623', borderRadius: 10, paddingVertical: 13, paddingHorizontal: 32 }}
                 >
-                  <Text style={{ color: '#1A0E05', fontSize: 15, fontWeight: 'bold' }}>{t('retryBtn')}</Text>
+                  <Text style={{ color: '#1A0E05', fontSize: moderateScale(15, 0.3), fontWeight: 'bold' }}>{t('retryBtn')}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -725,11 +728,11 @@ const st = StyleSheet.create({
   centerSafe: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: PAD },
   backBtn: { paddingHorizontal: PAD, paddingTop: verticalScale(8), paddingBottom: verticalScale(2) },
-  backText: { color: '#F5A623', fontSize: Platform.OS === 'android' ? moderateScale(19, 0.3) : moderateScale(24, 0.3) },
+  backText: { color: '#F5A623', fontSize: moderateScale(24, 0.3) },
   helpBtn: { width: scale(30), height: scale(30), borderRadius: scale(15), borderWidth: 1.5, borderColor: '#F5A623', alignItems: 'center', justifyContent: 'center' },
-  helpBtnText: { color: '#F5A623', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3), fontWeight: 'bold', lineHeight: verticalScale(20) },
+  helpBtnText: { color: '#F5A623', fontSize: moderateScale(16, 0.3), fontWeight: 'bold', lineHeight: verticalScale(20) },
   title: {
-    color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(15, 0.3) : moderateScale(20, 0.3), fontFamily: 'Cinzel-Bold',
+    color: '#F5ECD7', fontSize: moderateScale(20, 0.3), fontFamily: 'Cinzel-Bold',
     letterSpacing: 2, textAlign: 'center', marginBottom: verticalScale(8), paddingHorizontal: PAD,
   },
   tabs: {
@@ -751,7 +754,7 @@ const st = StyleSheet.create({
   },
   tabText: {
     fontFamily: 'Cinzel',
-    fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3),
+    fontSize: moderateScale(12, 0.3),
     color: 'rgba(245,236,215,0.4)',
     letterSpacing: 1,
   },
@@ -761,11 +764,11 @@ const st = StyleSheet.create({
   hScroll: { flex: 1 },
   page: { width, flex: 1, overflow: 'hidden' },
   subtitle: {
-    color: '#F5A623', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold',
+    color: '#F5A623', fontSize: moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold',
     textAlign: 'center', marginBottom: verticalScale(10),
   },
   soon: {
-    color: 'rgba(245,236,215,0.5)', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3), fontFamily: 'Cinzel',
+    color: 'rgba(245,236,215,0.5)', fontSize: moderateScale(14, 0.3), fontFamily: 'Cinzel',
     textAlign: 'center', marginTop: verticalScale(40),
   },
   detailPanel: {
@@ -795,22 +798,22 @@ const st = StyleSheet.create({
   detailName: {
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
-    fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3),
+    fontSize: moderateScale(13, 0.3),
     color: '#F5A623',
     marginBottom: verticalScale(6),
   },
   detailDesc: {
     fontFamily: 'Cinzel',
-    fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3),
+    fontSize: moderateScale(11, 0.3),
     color: '#F5ECD7',
     lineHeight: verticalScale(16),
   },
   gridWrapper: { flex: 1, position: 'relative', overflow: 'hidden', marginTop: verticalScale(60) },
   badgeProgressRow: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(6) },
-  badgeProgressEmoji: { fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), width: scale(16) },
+  badgeProgressEmoji: { fontSize: moderateScale(11, 0.3), width: scale(16) },
   badgeProgressBar: { flex: 1, height: verticalScale(5), backgroundColor: 'rgba(245,166,35,0.2)', borderRadius: moderateScale(3), overflow: 'hidden' },
   badgeProgressFill: { height: verticalScale(5), backgroundColor: '#F5A623', borderRadius: moderateScale(3) },
-  badgeProgressLabel: { fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(9, 0.3), color: '#F5A623', minWidth: scale(32), textAlign: 'right' },
+  badgeProgressLabel: { fontFamily: 'Cinzel-Bold', fontSize: moderateScale(9, 0.3), color: '#F5A623', minWidth: scale(32), textAlign: 'right' },
   pageFrame: {
     ...StyleSheet.absoluteFillObject,
     overflow: 'hidden',
@@ -856,7 +859,7 @@ const st = StyleSheet.create({
   },
   questFilterText: {
     fontFamily: Platform.OS === 'android' ? 'Cinzel-Bold' : 'Cinzel',
-    fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3),
+    fontSize: moderateScale(11, 0.3),
     color: 'rgba(245,236,215,0.7)',
     letterSpacing: 1,
     fontWeight: Platform.OS === 'android' ? 'normal' : 'bold',
@@ -866,7 +869,7 @@ const st = StyleSheet.create({
   },
   weeklyCountdown: {
     color: '#C8A96E',
-    fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3),
+    fontSize: moderateScale(14, 0.3),
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
     textAlign: 'center',
@@ -876,7 +879,7 @@ const st = StyleSheet.create({
   },
   monthlyCountdown: {
     color: '#C8A96E',
-    fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3),
+    fontSize: moderateScale(14, 0.3),
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
     textAlign: 'center',
@@ -914,7 +917,7 @@ const st = StyleSheet.create({
   },
   questDesc: {
     fontFamily: 'Cinzel',
-    fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3),
+    fontSize: moderateScale(12, 0.3),
     color: '#000000',
     fontWeight: 'bold',
     lineHeight: verticalScale(17),
@@ -961,14 +964,14 @@ const st = StyleSheet.create({
   xpText: {
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
-    fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(13, 0.3),
+    fontSize: moderateScale(13, 0.3),
     color: '#FFFFFF',
     lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(15),
   },
   xpLabel: {
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
-    fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(9, 0.3),
+    fontSize: moderateScale(9, 0.3),
     color: '#FFFFFF',
     letterSpacing: 1,
   },
@@ -981,7 +984,7 @@ const st = StyleSheet.create({
   },
   weeklyStampText: {
     color: '#22C55E',
-    fontSize: Platform.OS === 'android' ? moderateScale(36, 0.3) : moderateScale(48, 0.3),
+    fontSize: moderateScale(48, 0.3),
     fontFamily: 'Cinzel',
     fontWeight: 'bold',
     borderWidth: 4,

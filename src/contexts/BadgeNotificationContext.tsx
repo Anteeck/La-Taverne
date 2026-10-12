@@ -1,11 +1,13 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import {
-  Modal, View, Text, TouchableOpacity, StyleSheet, Image, Animated, ScrollView,
+  Modal, View, TouchableOpacity, StyleSheet, Image, Animated, ScrollView,
 } from 'react-native';
+import { Text } from '../components/Text';
 import { supabase } from '../lib/supabase';
 import { Badge } from '../types';
 import { getBadgeImage } from '../lib/badges';
 import { useLang } from './LanguageContext';
+import { moderateScale } from '../lib/responsive';
 
 type Ctx = {
   showBadge: (badge: Badge | Badge[]) => void;
@@ -143,21 +145,21 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#C8A96E',
   },
-  title: { fontSize: 20, fontFamily: 'Cinzel-Bold', color: '#C8A96E', marginBottom: 16, textAlign: 'center' },
+  title: { fontSize: moderateScale(20, 0.3), fontFamily: 'Cinzel-Bold', color: '#C8A96E', marginBottom: 16, textAlign: 'center' },
   // single badge
   singleContent: { alignItems: 'center' },
   badgeSingle: { alignItems: 'center' },
   img: { width: 100, height: 100, marginBottom: 12 },
-  emoji: { fontSize: 64, marginBottom: 12, textAlign: 'center' },
-  name: { fontSize: 18, color: '#F5ECD7', fontWeight: '600', marginBottom: 8, textAlign: 'center' },
-  desc: { fontSize: 13, color: '#7A6A4E', textAlign: 'center', marginBottom: 20 },
+  emoji: { fontSize: moderateScale(64, 0.3), marginBottom: 12, textAlign: 'center' },
+  name: { fontSize: moderateScale(18, 0.3), color: '#F5ECD7', fontWeight: '600', marginBottom: 8, textAlign: 'center' },
+  desc: { fontSize: moderateScale(13, 0.3), color: '#7A6A4E', textAlign: 'center', marginBottom: 20 },
   // multi badges
   rowContent: { flexDirection: 'row', gap: 16, paddingHorizontal: 4, marginBottom: 12 },
   badgeItem: { alignItems: 'center', width: 90 },
   imgSmall: { width: 72, height: 72, marginBottom: 6 },
-  emojiSmall: { fontSize: 44, marginBottom: 6, textAlign: 'center' },
-  nameSmall: { fontSize: 11, color: '#F5ECD7', fontWeight: '600', textAlign: 'center' },
+  emojiSmall: { fontSize: moderateScale(44, 0.3), marginBottom: 6, textAlign: 'center' },
+  nameSmall: { fontSize: moderateScale(11, 0.3), color: '#F5ECD7', fontWeight: '600', textAlign: 'center' },
   // button
   btn: { backgroundColor: '#C8A96E', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 32, marginTop: 4 },
-  btnText: { color: '#0D0A05', fontWeight: 'bold', fontSize: 16, textAlign: 'center' },
+  btnText: { color: '#0D0A05', fontWeight: 'bold', fontSize: moderateScale(16, 0.3), textAlign: 'center' },
 });

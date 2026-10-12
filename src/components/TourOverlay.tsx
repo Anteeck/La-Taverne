@@ -1,6 +1,10 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
+import { Modal, View, TouchableOpacity, StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
+import { Text } from './Text';
 import Svg, { Path } from 'react-native-svg';
+import { moderateScale, verticalScale } from '../lib/responsive';
+import SwipeBackHint from './SwipeBackHint';
+import SwipeHoldHint from './SwipeHoldHint';
 
 function roundedRectHole(x: number, y: number, w: number, h: number, r: number): string {
   const rr = Math.min(r, w / 2, h / 2);
@@ -48,6 +52,10 @@ export type TourStep = {
   spotlightBorderRadius?: number;
   /** Padding autour du spotlight (défaut 8) */
   spotlightPad?: number;
+  /** Affiche l'animation d'un doigt glissant du bord gauche vers la droite (geste "retour") */
+  swipeBackHint?: boolean;
+  /** Affiche l'animation d'un doigt qui appuie et maintient une carte-exemple (geste "supprimer") */
+  holdDeleteHint?: boolean;
 };
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -220,6 +228,20 @@ export default function TourOverlay({ steps, visible, onFinish, onSkip, nextLabe
           );
         })}
 
+        {!!step.swipeBackHint && (
+          <SwipeBackHint
+            key={step.key}
+            // Du côté opposé à la bulle pour ne jamais la recouvrir
+            top={tooltipTop > screenH / 2 ? screenH * 0.25 : screenH * 0.58}
+          />
+        )}
+        {!!step.holdDeleteHint && (
+          <SwipeHoldHint
+            key={step.key}
+            top={tooltipTop > screenH / 2 ? screenH * 0.22 : screenH * 0.56}
+          />
+        )}
+
         <View style={[styles.tooltip, { top: tooltipTop }]}>
           {/* Décoration haut */}
           <View style={styles.tooltipHeader}>
@@ -285,10 +307,10 @@ const styles = StyleSheet.create({
 
   tooltipHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 14 },
   headerLine: { flex: 1, height: 1, backgroundColor: '#C8A96E44' },
-  headerIcon: { fontSize: 18 },
+  headerIcon: { fontSize: moderateScale(18, 0.3) },
 
   tooltipText: {
-    color: '#F5ECD7', fontSize: Platform.OS === 'android' ? 11 : 14, lineHeight: Platform.OS === 'android' ? 18 : 22,
+    color: '#F5ECD7', fontSize: moderateScale(14, 0.3), lineHeight: Platform.OS === 'android' ? verticalScale(18) : verticalScale(22),
     marginBottom: 16, fontFamily: 'Cinzel', textAlign: 'center',
   },
 
@@ -298,11 +320,11 @@ const styles = StyleSheet.create({
   dotActive: { backgroundColor: '#C8A96E', width: 18 },
 
   actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  skipText: { color: '#7A6A4E', fontSize: 12, fontFamily: 'Cinzel' },
+  skipText: { color: '#7A6A4E', fontSize: moderateScale(12, 0.3), fontFamily: 'Cinzel' },
   nextBtn: {
     backgroundColor: '#C8A96E', borderRadius: 10,
     paddingVertical: 9, paddingHorizontal: 20,
     borderWidth: 1, borderColor: '#8B6914',
   },
-  nextText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: 13, letterSpacing: 1 },
+  nextText: { color: '#0D0A05', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(13, 0.3), letterSpacing: 1 },
 });

@@ -19,6 +19,10 @@ export interface Drink {
   search_name: string | null;
   barcode: string | null;
   abv: number | null;
+  // Fourchette optionnelle (ex. Lindemans Pêcheresse existe en 1,1% ET 2,5% selon le marché) —
+  // renseigné uniquement pour les rares boissons concernées, affiché "abv%-abv_max%" sur la
+  // fiche détail quand présent. Ajouté le 17/09/2026.
+  abv_max: number | null;
   country: string | null;
   description: string | null;
   image_url: string | null;

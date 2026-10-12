@@ -1,8 +1,8 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
-import {
-  Text, TouchableOpacity, StyleSheet, View,
+import { TouchableOpacity, StyleSheet, View,
   ImageBackground, Image, ScrollView, Dimensions, ActivityIndicator,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { supabase } from '../../lib/supabase';

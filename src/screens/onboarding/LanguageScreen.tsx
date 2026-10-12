@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Text,
   TouchableOpacity,
   StyleSheet,
   View,
@@ -8,6 +7,7 @@ import {
   ScrollView,
   Dimensions,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useLang } from '../../contexts/LanguageContext';

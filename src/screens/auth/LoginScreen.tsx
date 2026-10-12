@@ -1,6 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import {
-  Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   Dimensions,
   Animated,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Svg, { Path, Circle, Line } from 'react-native-svg';
 import * as SecureStore from 'expo-secure-store';
@@ -27,6 +27,7 @@ import { useLang } from '../../contexts/LanguageContext';
 import { useTaverneAlert } from '../../contexts/TaverneAlertContext';
 import { scale, verticalScale, moderateScale } from '../../lib/responsive';
 import { withTimeout } from '../../lib/withTimeout';
+import { PRIVACY_POLICY_URL, CGU_URL, openExternalLink } from '../../lib/legalLinks';
 
 // Le package accède au module natif dès son chargement (pas seulement à l'appel de
 // .configure()), ce qui plante immédiatement sur Expo Go. On le charge donc via un
@@ -118,9 +119,9 @@ function CriterionRow({ met, label }: { met: boolean; label: string }) {
 
 const cs = StyleSheet.create({
   row:     { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  ok:      { fontSize: 13, fontWeight: 'bold', color: '#2D6A4F', width: 18 },
-  err:     { fontSize: 13, fontWeight: 'bold', color: '#8B2020', width: 18 },
-  label:   { fontSize: 12, marginLeft: 4 },
+  ok:      { fontSize: moderateScale(13, 0.3), fontWeight: 'bold', color: '#2D6A4F', width: 18 },
+  err:     { fontSize: moderateScale(13, 0.3), fontWeight: 'bold', color: '#8B2020', width: 18 },
+  label:   { fontSize: moderateScale(12, 0.3), marginLeft: 4 },
   labelOk: { color: '#A8D5B5' },
   labelErr:{ color: '#C49090' },
 });
@@ -185,6 +186,12 @@ export default function LoginScreen({ navigation, route }: Props) {
     setGoogleLoading(true);
     try {
       await GoogleSignin.hasPlayServices();
+      // Sur Android, Google Sign-In met en cache le dernier compte utilisé (Play Services) et
+      // signIn() le reconnecte silencieusement sans jamais réafficher le sélecteur de compte —
+      // contrairement à iOS qui le redemande systématiquement. signOut() ici ne vide QUE ce
+      // cache natif Google (pas la session Supabase), pour forcer le choix à chaque tentative.
+      // Erreur ignorée : rien à nettoyer si aucun compte Google n'était en cache.
+      await GoogleSignin.signOut().catch(() => {});
       const response = await GoogleSignin.signIn();
       if (!isSuccessResponse(response)) return; // annulé par l'utilisateur
       const idToken = response.data.idToken;
@@ -575,6 +582,30 @@ export default function LoginScreen({ navigation, route }: Props) {
                   )}
                 </>
               )}
+
+              {/* Accès à la politique de confidentialité (App Store 5.1.1) : consentement à
+                  l'inscription, simple lien à la connexion. En bas de la zone défilante pour ne
+                  déplacer aucun élément existant de ce formulaire réglé au pixel près. */}
+              {mode !== 'forgot' && (
+                <Text style={[styles.legalNote, mode === 'register' && { marginLeft: -REG_PAD }]}>
+                  {mode === 'register' ? t('registerConsentPrefix') : ''}
+                  <Text
+                    style={styles.legalLink}
+                    onPress={() => { openExternalLink(CGU_URL).then(ok => { if (!ok) showAlert(t('error'), t('openLinkError')); }); }}
+                    accessibilityRole="link"
+                  >
+                    {t('termsOfUseLink')}
+                  </Text>
+                  {' · '}
+                  <Text
+                    style={styles.legalLink}
+                    onPress={() => { openExternalLink(PRIVACY_POLICY_URL).then(ok => { if (!ok) showAlert(t('error'), t('openLinkError')); }); }}
+                    accessibilityRole="link"
+                  >
+                    {t('privacyPolicyLink')}
+                  </Text>
+                </Text>
+              )}
             </ScrollView>
           </View>
         </ImageBackground>
@@ -615,7 +646,7 @@ const styles = StyleSheet.create({
   inner:     { flex: 1, justifyContent: 'center' },
   langBack:  { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', marginTop: 16, zIndex: 10, gap: 8 },
   langImg:   { width: scale(44), height: scale(44) },
-  langText:  { color: '#C8A96E', fontSize: 14, fontFamily: 'Cinzel-Bold' },
+  langText:  { color: '#C8A96E', fontSize: moderateScale(14, 0.3), fontFamily: 'Cinzel-Bold' },
 
   banner: {
     position: 'absolute',
@@ -643,7 +674,7 @@ const styles = StyleSheet.create({
   toggle:          { flexDirection: 'row', marginBottom: 20, backgroundColor: 'rgba(22,8,2,0.9)', borderRadius: 10, padding: 3, borderWidth: 1, borderColor: 'rgba(200,130,10,0.4)' },
   toggleBtn:       { paddingVertical: 8, paddingHorizontal: 20, borderRadius: 8 },
   toggleBtnActive: { borderWidth: 1, borderColor: '#C8860A', backgroundColor: 'rgba(200,130,10,0.12)' },
-  toggleText:      { color: '#6A5030', fontSize: Platform.OS === 'android' ? 11 : 13, fontFamily: 'Cinzel-Bold' },
+  toggleText:      { color: '#6A5030', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel-Bold' },
   toggleTextActive:{ color: '#C8860A' },
 
   inputRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14, width: FORM_W },
@@ -651,7 +682,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: 'rgba(10,6,0,0.55)',
     borderRadius: 10, padding: 14,
-    color: '#F5ECD7', fontSize: 15,
+    color: '#F5ECD7', fontSize: moderateScale(15, 0.3),
     borderWidth: 1, borderColor: 'rgba(200,169,110,0.35)',
     flex: 1,
   },
@@ -664,7 +695,7 @@ const styles = StyleSheet.create({
   inputFlex: {
     backgroundColor: 'rgba(10,6,0,0.55)',
     borderRadius: 10, padding: Platform.OS === 'ios' ? 16 : 11,
-    color: '#F5ECD7', fontSize: Platform.OS === 'ios' ? 17 : 13,
+    color: '#F5ECD7', fontSize: moderateScale(17, 0.3),
     borderWidth: 1, borderColor: 'rgba(200,169,110,0.35)',
     flex: 1,
   },
@@ -674,27 +705,29 @@ const styles = StyleSheet.create({
     borderRadius: 10, borderWidth: 1, borderColor: 'rgba(200,169,110,0.35)',
     paddingLeft: Platform.OS === 'ios' ? 16 : 11, paddingRight: 6,
   },
-  inputInner: { flex: 1, color: '#F5ECD7', fontSize: Platform.OS === 'ios' ? 17 : 13, paddingVertical: Platform.OS === 'ios' ? 16 : 11 },
+  inputInner: { flex: 1, color: '#F5ECD7', fontSize: moderateScale(17, 0.3), paddingVertical: Platform.OS === 'ios' ? 16 : 11 },
 
   button: {
     backgroundColor: '#1E0A02', borderRadius: 12, padding: Platform.OS === 'ios' ? 16 : 11,
     alignItems: 'center', marginBottom: 18, marginTop: 4,
     width: BTN_W, borderWidth: 1.5, borderColor: '#C8860A',
   },
-  buttonText: { color: '#C8860A', fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'ios' ? 17 : 13 },
+  buttonText: { color: '#C8860A', fontFamily: 'Cinzel-Bold', fontSize: moderateScale(17, 0.3) },
 
-  link:      { color: '#C8A96E', textAlign: 'center', fontSize: 14 },
+  link:      { color: '#C8A96E', textAlign: 'center', fontSize: moderateScale(14, 0.3) },
   separator: { flexDirection: 'row', alignItems: 'center', width: BTN_W, marginBottom: 14 },
   sepLine:   { flex: 1, height: 1, backgroundColor: 'rgba(200,169,110,0.25)' },
-  sepText:   { color: '#7A6A4E', fontSize: 12, marginHorizontal: 10 },
+  sepText:   { color: '#7A6A4E', fontSize: moderateScale(12, 0.3), marginHorizontal: 10 },
 
   googleBtn: { width: BTN_W, backgroundColor: '#fff', borderRadius: 12, padding: Platform.OS === 'android' ? moderateScale(10) : moderateScale(13), alignItems: 'center', marginBottom: 12 },
-  googleBtnText: { color: '#222', fontWeight: '600', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(14, 0.3) },
+  googleBtnText: { color: '#222', fontWeight: '600', fontSize: moderateScale(14, 0.3) },
 
   appleBtn: { width: BTN_W, backgroundColor: '#000', borderRadius: 12, padding: Platform.OS === 'android' ? moderateScale(10) : moderateScale(13), alignItems: 'center', marginBottom: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
-  appleBtnText: { color: '#fff', fontWeight: '600', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(14, 0.3) },
+  appleBtnText: { color: '#fff', fontWeight: '600', fontSize: moderateScale(14, 0.3) },
 
-  forgotLink:    { color: 'rgba(200,169,110,0.6)', fontSize: 13, fontFamily: 'Cinzel', textAlign: 'center' },
-  forgotBack:    { color: 'rgba(200,169,110,0.6)', fontSize: 13, fontFamily: 'Cinzel', textAlign: 'center', marginTop: 4 },
-  forgotSuccess: { color: '#C8A96E', fontSize: 13, fontFamily: 'Cinzel', textAlign: 'center', lineHeight: 22, marginBottom: 16 },
+  legalNote:     { width: FORM_W, color: 'rgba(200,169,110,0.6)', fontSize: moderateScale(10, 0.3), fontFamily: 'Cinzel', textAlign: 'center', marginTop: 2, marginBottom: 6 },
+  legalLink:     { color: '#C8A96E', fontFamily: 'Cinzel-Bold', textDecorationLine: 'underline' },
+  forgotLink:    { color: 'rgba(200,169,110,0.6)', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel', textAlign: 'center' },
+  forgotBack:    { color: 'rgba(200,169,110,0.6)', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel', textAlign: 'center', marginTop: 4 },
+  forgotSuccess: { color: '#C8A96E', fontSize: moderateScale(13, 0.3), fontFamily: 'Cinzel', textAlign: 'center', lineHeight: 22, marginBottom: 16 },
 });

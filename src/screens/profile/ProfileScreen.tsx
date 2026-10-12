@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Text,
   TouchableOpacity,
   StyleSheet,
   View,
@@ -10,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -143,7 +143,10 @@ export default function ProfileScreen({ navigation }: Props) {
       if (!isMounted.current) return;
       if (activePlan) {
         await refreshProfile();
-        if (!isMounted.current) return;
+        // showAlert (pas un setState de cet écran) doit s'afficher même si refreshProfile() a
+        // fait démonter cet écran entre-temps (le rafraîchissement du profil bascule toute
+        // l'app sur l'écran de chargement global, voir navigation/index.tsx) — sinon
+        // l'utilisateur ne voit jamais la confirmation d'un achat pourtant bien restauré.
         showAlert('✓', t('purchaseRestoredMsg'));
       } else {
         showAlert(t('noPurchaseTitle'), t('noActiveSubscriptionMsg'));
@@ -339,8 +342,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safe: { flex: 1 },
   header: { padding: 20, paddingBottom: 8 },
-  back: { color: '#C8A96E', fontSize: 16, marginBottom: 12 },
-  title: { fontSize: Platform.OS === 'android' ? moderateScale(20, 0.3) : moderateScale(26, 0.3), fontWeight: 'bold', color: '#C8A96E' },
+  back: { color: '#C8A96E', fontSize: moderateScale(16, 0.3), marginBottom: 12 },
+  title: { fontSize: moderateScale(26, 0.3), fontWeight: 'bold', color: '#C8A96E' },
   profileCard: {
     marginHorizontal: scale(40),
     marginVertical: verticalScale(20),
@@ -351,18 +354,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#3A2A10',
   },
-  avatar: { fontSize: 56, marginBottom: 12 },
+  avatar: { fontSize: moderateScale(56, 0.3), marginBottom: 12 },
   avatarImg: { width: scale(160), height: Math.round(scale(160) * (530 / 471)), marginBottom: verticalScale(12) },
-  pseudo: { fontSize: 22, fontWeight: 'bold', color: '#F5ECD7', marginBottom: 20 },
+  pseudo: { fontSize: moderateScale(22, 0.3), fontWeight: 'bold', color: '#F5ECD7', marginBottom: 20 },
   statsRow: { flexDirection: 'row', alignItems: 'center' },
   stat: { alignItems: 'center', paddingHorizontal: 24 },
-  statValue: { fontSize: 28, fontWeight: 'bold', color: '#C8A96E' },
-  statLabel: { fontSize: 12, color: '#7A6A4E', marginTop: 2 },
+  statValue: { fontSize: moderateScale(28, 0.3), fontWeight: 'bold', color: '#C8A96E' },
+  statLabel: { fontSize: moderateScale(12, 0.3), color: '#7A6A4E', marginTop: 2 },
   statDivider: { width: 1, height: verticalScale(40), backgroundColor: '#3A2A10' },
   retryBtn: { marginTop: 8, paddingVertical: 12, paddingHorizontal: 28, borderRadius: 10, backgroundColor: '#C8A96E' },
-  retryText: { color: '#1A0E05', fontSize: 14, fontWeight: 'bold' },
+  retryText: { color: '#1A0E05', fontSize: moderateScale(14, 0.3), fontWeight: 'bold' },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: moderateScale(18, 0.3),
     fontWeight: '600',
     color: '#C8A96E',
     marginHorizontal: 20,
@@ -372,7 +375,7 @@ const styles = StyleSheet.create({
     color: '#7A6A4E',
     textAlign: 'center',
     paddingHorizontal: 40,
-    fontSize: 14,
+    fontSize: moderateScale(14, 0.3),
     lineHeight: 20,
   },
   badgeGrid: { paddingHorizontal: 14 },
@@ -386,9 +389,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#3A2A10',
   },
-  badgeIcon: { fontSize: 32, marginBottom: 6 },
+  badgeIcon: { fontSize: moderateScale(32, 0.3), marginBottom: 6 },
   badgeIconImg: { width: scale(56), height: scale(56), marginBottom: verticalScale(6) },
-  badgeName: { fontSize: 11, color: '#C8A96E', textAlign: 'center' },
+  badgeName: { fontSize: moderateScale(11, 0.3), color: '#C8A96E', textAlign: 'center' },
   changePwdButton: {
     alignSelf: 'center',
     marginBottom: 16,
@@ -399,9 +402,9 @@ const styles = StyleSheet.create({
     borderColor: '#3A2A10',
     backgroundColor: '#1E1408',
   },
-  changePwdText: { color: '#C8A96E', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(15, 0.3) },
+  changePwdText: { color: '#C8A96E', fontSize: moderateScale(15, 0.3) },
   restoreRow: { alignItems: 'center', justifyContent: 'center', marginTop: verticalScale(8) },
-  restoreText: { color: '#7A6A4E', fontFamily: 'Cinzel', fontSize: Platform.OS === 'ios' ? moderateScale(14, 0.3) : moderateScale(10, 0.3), textDecorationLine: 'underline' },
+  restoreText: { color: '#7A6A4E', fontFamily: 'Cinzel', fontSize: moderateScale(14, 0.3), textDecorationLine: 'underline' },
   signOutButton: {
     margin: scale(20),
     marginTop: Platform.OS === 'ios' ? verticalScale(40) : verticalScale(30),
@@ -411,7 +414,7 @@ const styles = StyleSheet.create({
     borderColor: '#8B0000',
     alignItems: 'center',
   },
-  signOutText: { color: '#CC4444', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3) },
+  signOutText: { color: '#CC4444', fontSize: moderateScale(16, 0.3) },
   deleteButton: {
     marginHorizontal: scale(20),
     marginBottom: verticalScale(12),
@@ -424,7 +427,7 @@ const styles = StyleSheet.create({
   // #883333 sur ce fond quasi noir tombait à ~2,4:1 de contraste (bien sous le minimum WCAG
   // AA de 4,5:1) — remonté à #CC4444, déjà utilisé ailleurs dans l'app (ex. DrinkDetailScreen)
   // pour les actions destructives, ce qui garde la cohérence de palette.
-  deleteText: { color: '#CC4444', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(14, 0.3) },
+  deleteText: { color: '#CC4444', fontSize: moderateScale(14, 0.3) },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -441,7 +444,7 @@ const styles = StyleSheet.create({
     borderColor: '#3A2A10',
   },
   modalTitle: {
-    fontSize: Platform.OS === 'android' ? 15 : 18,
+    fontSize: moderateScale(18, 0.3),
     fontWeight: '600',
     color: '#C8A96E',
     textAlign: 'center',
@@ -454,7 +457,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 14,
     color: '#F5ECD7',
-    fontSize: Platform.OS === 'android' ? 13 : 15,
+    fontSize: moderateScale(15, 0.3),
     marginBottom: 12,
   },
   modalInputRow: {
@@ -470,7 +473,7 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 14,
     color: '#F5ECD7',
-    fontSize: 15,
+    fontSize: moderateScale(15, 0.3),
   },
   eyeBtn: { paddingHorizontal: 12, justifyContent: 'center' },
   modalButtons: {
@@ -486,7 +489,7 @@ const styles = StyleSheet.create({
     borderColor: '#3A2A10',
     alignItems: 'center',
   },
-  modalCancelText: { color: '#7A6A4E', fontSize: Platform.OS === 'android' ? 13 : 15 },
+  modalCancelText: { color: '#7A6A4E', fontSize: moderateScale(15, 0.3) },
   modalConfirm: {
     flex: 1,
     padding: 12,
@@ -494,7 +497,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#C8A96E',
     alignItems: 'center',
   },
-  modalConfirmText: { color: '#0D0A05', fontSize: Platform.OS === 'android' ? 13 : 15, fontWeight: '600' },
-  modalHint: { color: '#7A6A4E', fontSize: Platform.OS === 'android' ? 11 : 13, textAlign: 'center', marginBottom: 8 },
-  modalEmail: { color: '#C8A96E', fontSize: Platform.OS === 'android' ? 12 : 14, textAlign: 'center', marginBottom: 20 },
+  modalConfirmText: { color: '#0D0A05', fontSize: moderateScale(15, 0.3), fontWeight: '600' },
+  modalHint: { color: '#7A6A4E', fontSize: moderateScale(13, 0.3), textAlign: 'center', marginBottom: 8 },
+  modalEmail: { color: '#C8A96E', fontSize: moderateScale(14, 0.3), textAlign: 'center', marginBottom: 20 },
 });

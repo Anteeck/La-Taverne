@@ -15,7 +15,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.anteck.lataverne",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "infoPlist": {
         "UIRequiresFullScreen": true,
         "NSAppTransportSecurity": {
@@ -112,7 +112,14 @@
         }
       ],
       "./plugins/withNoSplitScreen.js",
-      "@sentry/react-native"
+      [
+        "@sentry/react-native",
+        {
+          "organization": "la-taverne",
+          "project": "react-native",
+          "url": "https://de.sentry.io"
+        }
+      ]
     ],
     "extra": {
       "eas": {

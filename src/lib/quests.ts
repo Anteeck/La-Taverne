@@ -19,9 +19,9 @@ const QUEST_POOL: Quest[] = [
   { id: 1,   world: 'beer',   descKey: 'quest_1',   trigger: 1,  xp: 50  },
   { id: 2,   world: 'beer',   descKey: 'quest_2',   trigger: 5,  xp: 100 },
   { id: 3,   world: 'beer',   descKey: 'quest_3',   trigger: 15, xp: 175 },
-  { id: 4,   world: 'beer',   descKey: 'quest_4',   trigger: 20, xp: 200 },
-  { id: 5,   world: 'beer',   descKey: 'quest_5',   trigger: 25, xp: 350 },
-  { id: 6,   world: 'beer',   descKey: 'quest_6',   trigger: 50, xp: 500 },
+  // Paliers 20/25/50 retirés le 07/10/2026 : trop exigeants pour un usage casual sur un seul
+  // mois (quasiment une nouvelle découverte tous les 1-2 jours tout le mois), risquaient de
+  // démotiver plutôt que d'encourager quand tirés au sort.
   { id: 7,   world: 'beer',   descKey: 'quest_7',   trigger: 5,  xp: 100, countMode: 'country', filterValue: 'Belgique' },
   { id: 8,   world: 'beer',   descKey: 'quest_8',   trigger: 10, xp: 150, countMode: 'country', filterValue: 'Belgique' },
   { id: 9,   world: 'beer',   descKey: 'quest_9',   trigger: 5,  xp: 120, countMode: 'country', filterValue: 'Allemagne' },
@@ -30,7 +30,11 @@ const QUEST_POOL: Quest[] = [
   { id: 12,  world: 'beer',   descKey: 'quest_12',  trigger: 3,  xp: 100, countMode: 'country', filterValue: 'Irlande' },
   { id: 13,  world: 'beer',   descKey: 'quest_13',  trigger: 3,  xp: 100, countMode: 'country', filterValue: 'Italie' },
   { id: 14,  world: 'beer',   descKey: 'quest_14',  trigger: 3,  xp: 100, countMode: 'country', filterValue: 'Espagne' },
-  { id: 15,  world: 'beer',   descKey: 'quest_15',  trigger: 5,  xp: 120, countMode: 'country', filterValue: 'Royaume-Uni' },
+  // 'Royaume-Uni' → 'Écosse' le 07/10/2026 : bug trouvé en vérifiant le catalogue, aucune
+  // boisson bière n'y est jamais classée "Royaume-Uni" (seulement "Écosse", 2 entrées) — cette
+  // quête était impossible à terminer depuis sa création. Seuil abaissé à 2 en conséquence
+  // (catalogue encore mince sur ce pays pour la bière, contrairement au whisky).
+  { id: 15,  world: 'beer',   descKey: 'quest_15',  trigger: 2,  xp: 80,  countMode: 'country', filterValue: 'Écosse' },
   { id: 16,  world: 'beer',   descKey: 'quest_16',  trigger: 3,  xp: 100, countMode: 'country', filterValue: 'États-Unis' },
   { id: 17,  world: 'beer',   descKey: 'quest_17',  trigger: 3,  xp: 100, countMode: 'country', filterValue: 'Japon' },
   { id: 18,  world: 'beer',   descKey: 'quest_18',  trigger: 2,  xp: 80,  countMode: 'country', filterValue: 'Mexique' },
@@ -38,14 +42,27 @@ const QUEST_POOL: Quest[] = [
   { id: 20,  world: 'beer',   descKey: 'quest_20',  trigger: 3,  xp: 180, countMode: 'unique_countries' },
   { id: 21,  world: 'beer',   descKey: 'quest_21',  trigger: 4,  xp: 220, countMode: 'unique_countries' },
   { id: 22,  world: 'beer',   descKey: 'quest_22',  trigger: 5,  xp: 250, countMode: 'unique_countries' },
+  // Ajouté le 07/10/2026 : République Tchèque a autant de profondeur catalogue qu'Allemagne
+  // (12 bières chacune) mais n'avait encore aucune quête dédiée.
+  { id: 23,  world: 'beer',   descKey: 'quest_23',  trigger: 5,  xp: 120, countMode: 'country', filterValue: 'République Tchèque' },
+  // Ajouté le 07/10/2026 : Danemark (Carlsberg/Tuborg), très répandu en supermarché.
+  { id: 24,  world: 'beer',   descKey: 'quest_24',  trigger: 2,  xp: 80,  countMode: 'country', filterValue: 'Danemark' },
+  // Quêtes par STYLE ajoutées le 07/10/2026 : countMode 'type' déjà géré par le moteur de
+  // quêtes (utilisé jusqu'ici pour le rhum "Agricole" uniquement) — juste des données en
+  // plus, aucun nouveau mécanisme. Styles choisis parmi les plus profonds du catalogue.
+  { id: 25,  world: 'beer',   descKey: 'quest_25',  trigger: 3,  xp: 150, countMode: 'type', filterValue: 'Trappiste' },
+  { id: 26,  world: 'beer',   descKey: 'quest_26',  trigger: 3,  xp: 150, countMode: 'type', filterValue: 'IPA' },
+  { id: 27,  world: 'beer',   descKey: 'quest_27',  trigger: 5,  xp: 130, countMode: 'type', filterValue: 'Fruitée' },
+  { id: 28,  world: 'beer',   descKey: 'quest_28',  trigger: 2,  xp: 140, countMode: 'type', filterValue: 'Stout' },
+  { id: 29,  world: 'beer',   descKey: 'quest_29',  trigger: 3,  xp: 120, countMode: 'type', filterValue: 'Blanche / Witbier' },
 
   // ── WHISKY ─────────────────────────────────────────────────────────────
   { id: 101, world: 'whisky', descKey: 'quest_101', trigger: 1,  xp: 50  },
   { id: 102, world: 'whisky', descKey: 'quest_102', trigger: 5,  xp: 100 },
-  { id: 103, world: 'whisky', descKey: 'quest_103', trigger: 15, xp: 175 },
-  { id: 104, world: 'whisky', descKey: 'quest_104', trigger: 20, xp: 200 },
-  { id: 105, world: 'whisky', descKey: 'quest_105', trigger: 25, xp: 350 },
-  { id: 106, world: 'whisky', descKey: 'quest_106', trigger: 50, xp: 500 },
+  // Palier abaissé de 15 à 10 le 07/10/2026 : le whisky se collectionne plus lentement que la
+  // bière (bouteilles entières, pas des unités) — même raisonnement que le retrait des
+  // paliers 20/25/50 ci-dessous.
+  { id: 103, world: 'whisky', descKey: 'quest_103', trigger: 10, xp: 175 },
   { id: 107, world: 'whisky', descKey: 'quest_107', trigger: 5,  xp: 120, countMode: 'country', filterValue: 'Écosse' },
   { id: 108, world: 'whisky', descKey: 'quest_108', trigger: 10, xp: 200, countMode: 'country', filterValue: 'Écosse' },
   { id: 109, world: 'whisky', descKey: 'quest_109', trigger: 3,  xp: 100, countMode: 'country', filterValue: 'Irlande' },
@@ -56,14 +73,16 @@ const QUEST_POOL: Quest[] = [
   { id: 114, world: 'whisky', descKey: 'quest_114', trigger: 3,  xp: 180, countMode: 'unique_countries' },
   { id: 115, world: 'whisky', descKey: 'quest_115', trigger: 4,  xp: 220, countMode: 'unique_countries' },
   { id: 116, world: 'whisky', descKey: 'quest_116', trigger: 5,  xp: 250, countMode: 'unique_countries' },
+  // Ajoutés le 07/10/2026 : Inde et Australie ont chacune 5 whiskies au catalogue, même
+  // profondeur que France (quest_112) — aucune quête dédiée jusqu'ici.
+  { id: 117, world: 'whisky', descKey: 'quest_117', trigger: 2,  xp: 100, countMode: 'country', filterValue: 'Inde' },
+  { id: 118, world: 'whisky', descKey: 'quest_118', trigger: 2,  xp: 100, countMode: 'country', filterValue: 'Australie' },
 
   // ── RHUM ───────────────────────────────────────────────────────────────
   { id: 201, world: 'rum',    descKey: 'quest_201', trigger: 1,  xp: 50  },
   { id: 202, world: 'rum',    descKey: 'quest_202', trigger: 5,  xp: 100 },
-  { id: 203, world: 'rum',    descKey: 'quest_203', trigger: 15, xp: 175 },
-  { id: 204, world: 'rum',    descKey: 'quest_204', trigger: 20, xp: 200 },
-  { id: 205, world: 'rum',    descKey: 'quest_205', trigger: 25, xp: 350 },
-  { id: 206, world: 'rum',    descKey: 'quest_206', trigger: 50, xp: 500 },
+  // Même raisonnement que whisky (id 103) le 07/10/2026 : palier abaissé de 15 à 10.
+  { id: 203, world: 'rum',    descKey: 'quest_203', trigger: 10, xp: 175 },
   { id: 207, world: 'rum',    descKey: 'quest_207', trigger: 5,  xp: 120, countMode: 'type',    filterValue: 'Agricole' },
   { id: 208, world: 'rum',    descKey: 'quest_208', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'Martinique' },
   { id: 209, world: 'rum',    descKey: 'quest_209', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'Cuba' },
@@ -74,6 +93,15 @@ const QUEST_POOL: Quest[] = [
   { id: 214, world: 'rum',    descKey: 'quest_214', trigger: 3,  xp: 180, countMode: 'unique_countries' },
   { id: 215, world: 'rum',    descKey: 'quest_215', trigger: 4,  xp: 220, countMode: 'unique_countries' },
   { id: 216, world: 'rum',    descKey: 'quest_216', trigger: 5,  xp: 250, countMode: 'unique_countries' },
+  // Ajoutés le 07/10/2026 : 4 pays bien représentés au catalogue rhum mais sans quête dédiée
+  // jusqu'ici — Guadeloupe en particulier (21 rhums, 2e pays le plus riche après Martinique).
+  { id: 217, world: 'rum',    descKey: 'quest_217', trigger: 5,  xp: 140, countMode: 'country', filterValue: 'Guadeloupe' },
+  { id: 218, world: 'rum',    descKey: 'quest_218', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'Porto Rico' },
+  { id: 219, world: 'rum',    descKey: 'quest_219', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'République Dominicaine' },
+  { id: 220, world: 'rum',    descKey: 'quest_220', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'La Réunion' },
+  // Ajoutés le 07/10/2026 : marques courantes en France/Belgique (El Dorado, Angostura).
+  { id: 221, world: 'rum',    descKey: 'quest_221', trigger: 3,  xp: 120, countMode: 'country', filterValue: 'Guyana' },
+  { id: 222, world: 'rum',    descKey: 'quest_222', trigger: 2,  xp: 100, countMode: 'country', filterValue: 'Trinité-et-Tobago' },
 ];
 
 function seededShuffle<T>(arr: T[], seed: number): T[] {

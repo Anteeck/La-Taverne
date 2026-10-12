@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { Quest, getMonthlyQuests, currentMonthKey } from './quests';
-import { normalizeCountry } from './countries';
+import { normalizeCountry, countryIncludes } from './countries';
 import { chunk } from './chunk';
 
-const COLLECT_XP = 50;
+// Exporté : réutilisé par le texte du didacticiel "bienvenue dans le système d'XP"
+// (DrinkListScreen) pour ne jamais afficher un chiffre différent de celui réellement crédité.
+export const COLLECT_XP = 50;
 const WEEKLY_XP = 30;
 
 export function weeklyKey(worldSlug: string): string {
@@ -170,22 +172,23 @@ export function currentWeekNum(): number {
 
 type WeeklyDrink = { id: string; name: string; brand: string | null; brewery: string | null; country: string | null };
 
-// Tirage déterministe des 3 boissons de la semaine, en excluant celles déjà
-// collectées quand c'est possible (retombe sur tout le catalogue si moins de
-// 3 boissons restent à découvrir). Logique partagée par generateWeeklyDrinks
-// (calcul d'XP) et getWeeklyQuestDrinks (affichage) pour qu'elles tirent
-// toujours exactement la même chose.
-function pickWeeklyDrinks(all: WeeklyDrink[], weekNum: number, collectedIds: Set<string>): WeeklyDrink[] {
+// Tirage complètement aléatoire des 3 boissons de la semaine (mélange, pas une formule sur
+// weekNum) — demandé le 13/09/2026 : l'ancien tirage déterministe (weekNum % pool.length)
+// donnait exactement les mêmes boissons à deux utilisateurs ayant le même panel de boissons
+// restant à découvrir. Le filtrage "déjà collectées" reste inchangé (retombe sur tout le
+// catalogue si moins de 3 boissons restent à découvrir). Le résultat est persisté dès le
+// premier calcul (weekly_quest_picks, voir getWeeklyQuestDrinks/getWeeklyXpAmount plus bas),
+// donc l'affichage et le calcul d'XP restent cohérents entre eux — et entre appareils — toute
+// la semaine malgré ce tirage non déterministe. Logique partagée par generateWeeklyDrinks
+// (calcul d'XP) et getWeeklyQuestDrinks (affichage).
+function pickWeeklyDrinks(all: WeeklyDrink[], collectedIds: Set<string>): WeeklyDrink[] {
   const uncollected = all.filter(d => !collectedIds.has(d.id));
-  const pool = uncollected.length >= 3 ? uncollected : all;
-  const start = pool.length > 0 ? (weekNum * 3) % pool.length : 0;
-  const drinks: WeeklyDrink[] = [];
-  const seen = new Set<string>();
-  for (let i = 0; i < pool.length && drinks.length < 3; i++) {
-    const d = pool[(start + i) % pool.length];
-    if (d && !seen.has(d.id)) { seen.add(d.id); drinks.push(d); }
+  const pool = [...(uncollected.length >= 3 ? uncollected : all)];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return drinks;
+  return pool.slice(0, 3);
 }
 
 async function generateWeeklyDrinks(worldSlug: string, weekNum: number, userId?: string): Promise<WeeklyDrink[]> {
@@ -204,7 +207,7 @@ async function generateWeeklyDrinks(worldSlug: string, weekNum: number, userId?:
       .eq('user_id', userId).eq('drinks.world_id', worldData.id);
     collectedIds = new Set((ratings ?? []).map((r: any) => r.drink_id).filter(Boolean));
   }
-  return pickWeeklyDrinks(all, weekNum, collectedIds);
+  return pickWeeklyDrinks(all, collectedIds);
 }
 
 // Source unique pour l'AFFICHAGE des quêtes hebdomadaires (utilisée par
@@ -265,7 +268,7 @@ export async function getWeeklyQuestDrinks(
 
   // Pas de .limit() : voir le commentaire équivalent dans generateWeeklyDrinks() plus haut.
   const { data: allDrinks } = await supabase.from('drinks').select('id,name,brand,brewery,country').eq('world_id', worldId).order('id');
-  const drinks = pickWeeklyDrinks(allDrinks ?? [], weekNum, collectedIds);
+  const drinks = pickWeeklyDrinks(allDrinks ?? [], collectedIds);
   await AsyncStorage.setItem(key, JSON.stringify({ weekNum, drinks })).catch(() => {});
   if (userId) {
     supabase.from('weekly_quest_picks').upsert(
@@ -314,6 +317,15 @@ async function getWeeklyXpAmount(worldSlug: string, drinkId: string, userId: str
     const drinks = await generateWeeklyDrinks(worldSlug, weekNum, userId);
     data = { weekNum, drinks };
     await AsyncStorage.setItem(listKey, JSON.stringify(data));
+    // Persiste aussi dans weekly_quest_picks (pas seulement en local) : maintenant que le
+    // tirage est aléatoire (plus déterministe sur weekNum), un premier calcul fait ici sans
+    // synchro partagée pouvait diverger de celui vu sur un autre appareil, ou du prochain
+    // tirage recalculé après une réinstallation. Même mécanisme que getWeeklyQuestDrinks
+    // ci-dessus. Signalé le 13/09/2026.
+    supabase.from('weekly_quest_picks').upsert(
+      { user_id: userId, world_slug: worldSlug, week_num: weekNum, picks: drinks },
+      { onConflict: 'user_id,world_slug,week_num' }
+    ).then(() => {});
   }
 
   const drinks = data.drinks ?? [];
@@ -498,14 +510,18 @@ export async function checkAndRevokeBadges(userId: string, worldSlug: string): P
       case 'home_country': {
         const filterCountry: string | null = (badge as any).filter_country ?? null;
         const userCountry: string | null = (userProfile as any)?.country ?? null;
+        const restrictToOwnCountry: boolean = (badge as any).restrict_to_own_country !== false;
         // Un badge lié à un pays précis (ex. Belgique) n'est réservé qu'aux utilisateurs
         // de ce pays — révoque un badge débloqué avant cette règle par un autre utilisateur.
-        if (filterCountry && normalizeCountry(filterCountry) !== normalizeCountry(userCountry)) { stillEarned = false; break; }
-        const targetCountry = normalizeCountry(filterCountry ?? userCountry);
-        if (!targetCountry) { stillEarned = false; break; }
+        // Sauf si restrict_to_own_country=false (ex. whisky Écosse, rhum Martinique) : ces
+        // badges "collecte X boissons de tel pays" sont ouverts à tout le monde, contrairement
+        // aux badges "fierté nationale" (Patriote, Fierté Belge...) — décision du 12/09/2026.
+        if (restrictToOwnCountry && filterCountry && normalizeCountry(filterCountry) !== normalizeCountry(userCountry)) { stillEarned = false; break; }
+        const targetCountry = filterCountry ?? userCountry;
+        if (!normalizeCountry(targetCountry)) { stillEarned = false; break; }
         const homeDrinks = new Set(
           (worldRatings ?? [])
-            .filter((r: any) => r.drink_id && normalizeCountry(r.drinks?.country) === targetCountry)
+            .filter((r: any) => r.drink_id && countryIncludes(r.drinks?.country, targetCountry))
             .map((r: any) => r.drink_id)
         );
         stillEarned = homeDrinks.size >= badge.trigger_value;
@@ -543,8 +559,17 @@ export async function checkAndRevokeBadges(userId: string, worldSlug: string): P
 // confirmé que la suppression de la boisson a bien réussi — sinon un échec
 // réseau sur l'étape suivante consommerait le bonus pour rien.
 export async function wasWeeklyRewarded(worldSlug: string, drinkId: string, userId: string): Promise<boolean> {
-  const ids = await loadWeeklyRewardedIds(userId, worldSlug, currentWeekNum());
-  return ids.includes(drinkId);
+  // Cherche dans TOUTES les semaines (pas seulement currentWeekNum()) : le bonus peut avoir été
+  // gagné une semaine passée, puis la boisson supprimée bien plus tard une fois la semaine
+  // actuelle différente — loadWeeklyRewardedIds(..., currentWeekNum()) ne regardait alors que
+  // la mauvaise semaine (vide), et le retrait recréditait 50 XP au lieu de 50+30. Signalé le
+  // 12/09/2026.
+  const { data } = await supabase
+    .from('weekly_quest_picks')
+    .select('rewarded_ids')
+    .eq('user_id', userId)
+    .eq('world_slug', worldSlug);
+  return (data ?? []).some((row: any) => Array.isArray(row.rewarded_ids) && row.rewarded_ids.includes(drinkId));
 }
 
 export async function clearWeeklyReward(worldSlug: string, drinkId: string, userId: string): Promise<void> {
@@ -564,12 +589,17 @@ export function logXP(userId: string, worldSlug: string, xpDelta: number, reason
   );
 }
 
+// Renvoie le total d'XP réellement crédité par cet appel — avant ce correctif, cette fonction
+// ne renvoyait rien (Promise<void>) alors qu'elle crédite bien l'XP en base : une quête
+// mensuelle terminée en même temps qu'un ajout restait invisible dans l'animation "+XP" de
+// CollectionScreen (son XP était bien créditée sur le solde réel, juste absente de
+// l'animation). Repéré et corrigé le 07/10/2026.
 export async function checkAndAwardMonthlyQuests(
   userId: string,
   worldSlug: string,
-): Promise<void> {
+): Promise<number> {
   const lockKey = `${worldSlug}_${userId}`;
-  if (inFlightMonthlyQuestChecks.has(lockKey)) return;
+  if (inFlightMonthlyQuestChecks.has(lockKey)) return 0;
   inFlightMonthlyQuestChecks.add(lockKey);
   try {
     const awardedIds = await loadAwardedMonthlyQuestIds(userId, worldSlug);
@@ -577,10 +607,10 @@ export async function checkAndAwardMonthlyQuests(
     const now = new Date();
     const worldQuests = getMonthlyQuests(worldSlug as any, now.getFullYear(), now.getMonth() + 1, userId);
     const unawardedQuests = worldQuests.filter(q => !awardedIds.includes(q.id));
-    if (unawardedQuests.length === 0) return;
+    if (unawardedQuests.length === 0) return 0;
 
     const { data: worldData } = await supabase.from('worlds').select('id').eq('slug', worldSlug).single();
-    if (!worldData?.id) return;
+    if (!worldData?.id) return 0;
 
     const [drinks, baselineDrinks] = await Promise.all([
       fetchDrinkDetails(userId, worldData.id),
@@ -588,7 +618,7 @@ export async function checkAndAwardMonthlyQuests(
     ]);
 
     const questsToAward = unawardedQuests.filter(q => countForQuestDelta(q, drinks, baselineDrinks) >= q.trigger);
-    if (questsToAward.length === 0) return;
+    if (questsToAward.length === 0) return 0;
 
     // award_monthly_quest_xp (RPC atomique) revérifie elle-même, dans sa propre transaction,
     // que ce quest_id n'est pas déjà dans awarded_ids avant de créditer quoi que ce soit —
@@ -596,6 +626,7 @@ export async function checkAndAwardMonthlyQuests(
     // laissé au flux normal de l'app de recréditer une quête déjà obtenue ce mois-ci).
     const monthKey = currentMonthKey();
     const newAwardedIds = [...awardedIds];
+    let totalCredited = 0;
     for (const quest of questsToAward) {
       const { data: credited, error } = await supabase.rpc('award_monthly_quest_xp', {
         p_user_id: userId, p_world_slug: worldSlug, p_month_key: monthKey, p_quest_id: quest.id, p_xp: quest.xp,
@@ -603,10 +634,12 @@ export async function checkAndAwardMonthlyQuests(
       if (error) continue;
       if (credited) {
         newAwardedIds.push(quest.id);
+        totalCredited += quest.xp;
         logXP(userId, worldSlug, quest.xp, 'monthly_quest');
       }
     }
     cacheAwardedMonthlyQuestIds(userId, worldSlug, newAwardedIds);
+    return totalCredited;
   } finally {
     inFlightMonthlyQuestChecks.delete(lockKey);
   }
@@ -619,15 +652,19 @@ export async function checkAndAwardMonthlyQuests(
 // "Ajouter" dans la même session) pour éviter des appels RPC concurrents inutiles.
 const inFlightQuestChecks = new Set<string>();
 
+// Renvoie le total d'XP réellement crédité par cet appel (collecte + bonus hebdo) — sert à
+// l'animation "+XP" affichée sur CollectionScreen après un ajout. 0 dans tous les cas où rien
+// n'a été crédité (déjà collectée, RPC refusée, déjà récompensée cette semaine...).
 export async function checkAndAwardQuests(
   userId: string,
   worldSlug: string,
   drinkId?: string,
   isNewCollection = false,
-): Promise<void> {
+): Promise<number> {
   const lockKey = `${worldSlug}_${userId}_${drinkId ?? ''}`;
-  if (inFlightQuestChecks.has(lockKey)) return;
+  if (inFlightQuestChecks.has(lockKey)) return 0;
   inFlightQuestChecks.add(lockKey);
+  let totalXp = 0;
   try {
     // Séparés en 2 appels (au lieu d'un increment_xp combiné) : le bonus hebdo passe par
     // award_weekly_bonus_xp, seule habilitée à modifier rewarded_ids depuis le fix de sécurité
@@ -636,8 +673,9 @@ export async function checkAndAwardQuests(
     const collectXp = isNewCollection ? COLLECT_XP : 0;
     if (collectXp > 0) {
       const { error } = await supabase.rpc('increment_xp', { p_user_id: userId, p_world_slug: worldSlug, p_delta: collectXp });
-      if (error) return;
+      if (error) return totalXp;
       logXP(userId, worldSlug, collectXp, 'collect');
+      totalXp += collectXp;
     }
 
     if (drinkId && isNewCollection) {
@@ -649,11 +687,13 @@ export async function checkAndAwardQuests(
         });
         if (!error && credited) {
           logXP(userId, worldSlug, weeklyXp, 'weekly');
+          totalXp += weeklyXp;
           const rewarded = await loadWeeklyRewardedIds(userId, worldSlug, weekNum);
           cacheWeeklyRewardedIds(userId, worldSlug, weekNum, [...new Set([...rewarded, drinkId])]);
         }
       }
     }
+    return totalXp;
   } finally {
     inFlightQuestChecks.delete(lockKey);
   }

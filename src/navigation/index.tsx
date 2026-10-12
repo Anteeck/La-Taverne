@@ -37,11 +37,11 @@ export type RootStackParamList = {
   EmailConfirmed: undefined;
   AvatarSelection: undefined;
   WorldSelection: { openSubscription?: boolean; chosenWorld?: string } | undefined;
-  DrinkList: { worldSlug: string; worldName: string };
+  DrinkList: { worldSlug: string; worldName: string; celebrateFirstDrink?: boolean; celebrateXp?: number };
   DrinkDetail: { drinkId: string; worldSlug: string; viewOnly?: boolean };
   AddDrink: { worldSlug: string; worldName: string };
   Statistics: { worldSlug: string };
-  Collection: { worldSlug: string; newDrinkId?: string; newDrinkRating?: number };
+  Collection: { worldSlug: string; newDrinkId?: string; newDrinkRating?: number; newDrinkXp?: number; celebrateFirstDrink?: boolean };
   AllDrinks: { worldSlug: string; searchQuery?: string };
   CountrySelection: undefined;
   Quests: { worldSlug: string };
@@ -67,10 +67,16 @@ export default function Navigation() {
     PanResponder.create({
       onStartShouldSetPanResponder: (e) =>
         Platform.OS === 'android' && e.nativeEvent.pageX < 40,
+      // gs.x0 (pas gs.dx) : position de DÉPART du geste, figée dès le premier contact — contrairement
+      // à onStartShouldSetPanResponder ci-dessus, un onMoveShouldSetPanResponder qui renvoie false
+      // n'empêche pas React Native de le rappeler à chaque déplacement suivant. Sans re-vérifier x0
+      // ici, un geste commencé n'importe où sur l'écran (ex. un swipe horizontal dans une liste) et
+      // qui accélère suffisamment pouvait quand même déclencher ce PanResponder et provoquer un
+      // retour en arrière non voulu — signalé par l'utilisateur le 25/09/2026.
       onMoveShouldSetPanResponder: (_, gs) =>
-        Platform.OS === 'android' && gs.dx > 10 && Math.abs(gs.dy) < gs.dx,
+        Platform.OS === 'android' && gs.x0 < 40 && gs.dx > 10 && Math.abs(gs.dy) < gs.dx,
       onPanResponderRelease: (_, gs) => {
-        if (gs.dx > 80 && Math.abs(gs.dy) < 80 && navigationRef.canGoBack()) {
+        if (gs.x0 < 40 && gs.dx > 80 && Math.abs(gs.dy) < 80 && navigationRef.canGoBack()) {
           navigationRef.goBack();
         }
       },

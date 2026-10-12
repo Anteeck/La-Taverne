@@ -73,3 +73,20 @@ export function setForceTour(value: boolean): void {
 export function isForceTour(): boolean {
   return forceTour;
 }
+
+// Test du tutoriel "bienvenue dans le système d'XP" (bouton dev sur WorldSelectionScreen) : en
+// conditions réelles il ne se déclenche que si l'utilisateur n'a JAMAIS collecté qu'une seule
+// boisson (voir AddDrinkScreen), donc injouable sur un compte qui a déjà une collection —
+// ce drapeau, consommé une seule fois, contourne cette vérification pour le prochain ajout.
+let forceXpIntro = false;
+
+export function setForceXpIntro(value: boolean): void {
+  forceXpIntro = value;
+}
+
+/** Lit ET consomme le drapeau (usage unique, comme prévu pour un test) */
+export function consumeForceXpIntro(): boolean {
+  const value = forceXpIntro;
+  forceXpIntro = false;
+  return value;
+}

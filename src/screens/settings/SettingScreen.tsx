@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Switch,
+  View, StyleSheet, TouchableOpacity, Switch,
   ImageBackground, Image, Dimensions,
   Animated, ScrollView, Easing, Platform, TextInput, KeyboardAvoidingView, BackHandler,
 } from 'react-native';
+import { Text } from '../../components/Text';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import Purchases from 'react-native-purchases';
@@ -524,7 +525,7 @@ const styles = StyleSheet.create({
 
   backBtn: { position: 'absolute', top: verticalScale(36), left: scale(16), padding: moderateScale(8), zIndex: 10 },
   backText: { color: '#C8A96E', fontSize: moderateScale(24, 0.3) },
-  pageTitle: { position: 'absolute', top: Platform.OS === 'android' ? verticalScale(288) : verticalScale(266), left: scale(5), right: 0, textAlign: 'center', color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(16, 0.3), fontWeight: 'bold', letterSpacing: moderateScale(3), textShadowColor: '#8B6914', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2, zIndex: 10, transform: Platform.OS === 'android' ? [{ translateX: scale(-2) }] : [] },
+  pageTitle: { position: 'absolute', top: Platform.OS === 'android' ? verticalScale(288) : verticalScale(266), left: scale(5), right: 0, textAlign: 'center', color: '#F5ECD7', fontSize: moderateScale(16, 0.3), fontWeight: 'bold', letterSpacing: moderateScale(3), textShadowColor: '#8B6914', textShadowOffset: { width: 1, height: 1 }, textShadowRadius: 2, zIndex: 10, transform: Platform.OS === 'android' ? [{ translateX: scale(-2) }] : [] },
 
   // overflow:'hidden' : quand la liste de langues déroulée pousse le reste du contenu (dont le
   // bouton "Se déconnecter") plus bas que CARD_H, ce contenu doit se cacher derrière le bord du
@@ -535,8 +536,8 @@ const styles = StyleSheet.create({
 
   manageSubWrap: { position: 'absolute', left: 0, right: 0, bottom: Platform.OS === 'android' ? verticalScale(72) : verticalScale(60), alignItems: 'center' },
   manageSubBtn: { paddingVertical: moderateScale(10), paddingHorizontal: moderateScale(20), borderRadius: moderateScale(10), borderWidth: 1, borderColor: 'rgba(200,169,110,0.5)', backgroundColor: 'rgba(10,6,0,0.55)' },
-  manageSubBtnText: { color: '#C8A96E', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), letterSpacing: 0.5, textAlign: 'center', fontFamily: 'Cinzel-Bold' },
-  manageSubHint: { marginTop: verticalScale(6), maxWidth: scale(280), color: 'rgba(200,169,110,0.75)', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(12, 0.3), textAlign: 'center', fontFamily: 'Cinzel', lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(16) },
+  manageSubBtnText: { color: '#C8A96E', fontSize: moderateScale(12, 0.3), letterSpacing: 0.5, textAlign: 'center', fontFamily: 'Cinzel-Bold' },
+  manageSubHint: { marginTop: verticalScale(6), maxWidth: scale(280), color: 'rgba(200,169,110,0.75)', fontSize: moderateScale(12, 0.3), textAlign: 'center', fontFamily: 'Cinzel', lineHeight: Platform.OS === 'android' ? verticalScale(12) : verticalScale(16) },
 
   cardContent: { flex: 1, paddingHorizontal: scale(26), paddingTop: CARD_H * 0.20, paddingBottom: verticalScale(16), justifyContent: 'space-between' },
 
@@ -547,43 +548,43 @@ const styles = StyleSheet.create({
   rowIconImg: { width: scale(28), height: scale(28) },
   rowIconEmoji: { fontSize: moderateScale(22, 0.3), width: scale(28), textAlign: 'center' },
   rowInfo: { flex: 1 },
-  rowLabel: { color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(10, 0.3) : moderateScale(12, 0.3), fontWeight: '700', letterSpacing: 0.8 },
-  rowValue: { color: '#C8A96E', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3) },
-  rowChevron: { color: '#C8A96E', fontSize: Platform.OS === 'android' ? moderateScale(13, 0.3) : moderateScale(16, 0.3) },
+  rowLabel: { color: '#F5ECD7', fontSize: moderateScale(12, 0.3), fontWeight: '700', letterSpacing: 0.8 },
+  rowValue: { color: '#C8A96E', fontSize: moderateScale(11, 0.3) },
+  rowChevron: { color: '#C8A96E', fontSize: moderateScale(16, 0.3) },
 
   divider: { height: verticalScale(5) },
 
   langList: { backgroundColor: 'rgba(10,5,0,0.92)', borderRadius: moderateScale(8), marginBottom: verticalScale(2) },
   langItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: moderateScale(12), paddingVertical: moderateScale(8) },
   langItemActive: { backgroundColor: 'rgba(200,134,10,0.2)' },
-  langItemText: { color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3) },
-  langCheck: { color: '#C8860A', fontSize: Platform.OS === 'android' ? moderateScale(12, 0.3) : moderateScale(14, 0.3) },
+  langItemText: { color: '#F5ECD7', fontSize: moderateScale(13, 0.3) },
+  langCheck: { color: '#C8860A', fontSize: moderateScale(14, 0.3) },
 
   logoutRow: { alignItems: 'center', justifyContent: 'center' },
-  disconnectWrap: { width: '95%', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', transform: [{ translateY: verticalScale(-20) }] },
+  disconnectWrap: { width: '95%', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', transform: [{ translateY: verticalScale(-4) }] },
   disconnectBtn: { width: '100%', height: verticalScale(58) },
-  disconnectText: { position: 'absolute', color: '#F5ECD7', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(11, 0.3), fontWeight: 'bold', letterSpacing: 0.8, paddingHorizontal: moderateScale(8) },
+  disconnectText: { position: 'absolute', color: '#F5ECD7', fontSize: moderateScale(11, 0.3), fontWeight: 'bold', letterSpacing: 0.8, paddingHorizontal: moderateScale(8) },
 
   contactOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: scale(24) },
   contactBox: { width: '100%', backgroundColor: '#1A0E00', borderRadius: moderateScale(16), borderWidth: 1, borderColor: '#C8A96E', overflow: 'hidden' },
   contactTitle: { fontFamily: 'Cinzel-Bold', fontSize: moderateScale(13, 0.3), color: '#C8A96E', textAlign: 'center', paddingVertical: moderateScale(16), letterSpacing: 1.5, paddingHorizontal: moderateScale(16) },
   contactDivider: { height: 1, backgroundColor: 'rgba(200,169,110,0.3)', marginHorizontal: scale(16) },
   contactOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: moderateScale(20), paddingVertical: moderateScale(14), borderBottomWidth: 1, borderBottomColor: 'rgba(200,169,110,0.15)' },
-  contactOptionText: { fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), color: '#F5ECD7' },
-  contactOptionSub: { fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(8, 0.3) : moderateScale(9, 0.3), color: 'rgba(200,169,110,0.55)', marginTop: verticalScale(2) },
-  contactTitleSub: { fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(10, 0.3), color: 'rgba(200,169,110,0.55)', textAlign: 'center', marginTop: verticalScale(-10), marginBottom: verticalScale(10) },
+  contactOptionText: { fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3), color: '#F5ECD7' },
+  contactOptionSub: { fontFamily: 'Cinzel', fontSize: moderateScale(9, 0.3), color: 'rgba(200,169,110,0.55)', marginTop: verticalScale(2) },
+  contactTitleSub: { fontFamily: 'Cinzel', fontSize: moderateScale(10, 0.3), color: 'rgba(200,169,110,0.55)', textAlign: 'center', marginTop: verticalScale(-10), marginBottom: verticalScale(10) },
   contactOptionChevron: { color: '#C8A96E', fontSize: moderateScale(16, 0.3) },
   contactCancel: { paddingVertical: moderateScale(14), alignItems: 'center' },
-  contactCancelText: { fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), color: '#888', letterSpacing: 1 },
-  contactInput: { margin: scale(16), marginBottom: 0, padding: moderateScale(12), minHeight: verticalScale(120), backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: moderateScale(10), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)', color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), textAlignVertical: 'top' },
+  contactCancelText: { fontFamily: 'Cinzel-Bold', fontSize: moderateScale(13, 0.3), color: '#888', letterSpacing: 1 },
+  contactInput: { margin: scale(16), marginBottom: 0, padding: moderateScale(12), minHeight: verticalScale(120), backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: moderateScale(10), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)', color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3), textAlignVertical: 'top' },
   contactDrinkFields: { marginHorizontal: scale(16), marginTop: verticalScale(12), gap: moderateScale(8) },
   contactFieldRow: { flexDirection: 'row', gap: moderateScale(8) },
-  contactFieldInput: { padding: moderateScale(12), backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: moderateScale(10), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)', color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3) },
+  contactFieldInput: { padding: moderateScale(12), backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: moderateScale(10), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)', color: '#F5ECD7', fontFamily: 'Cinzel', fontSize: moderateScale(13, 0.3) },
   contactFieldHalf: { flex: 1 },
   contactAttachRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: scale(16), marginTop: verticalScale(8), marginBottom: verticalScale(4) },
   contactAttachBtn: { flexDirection: 'row', alignItems: 'center', gap: moderateScale(5), paddingVertical: moderateScale(5), paddingHorizontal: moderateScale(10), borderRadius: moderateScale(8), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)', backgroundColor: 'rgba(255,255,255,0.04)' },
   contactAttachIcon: { fontSize: moderateScale(13, 0.3) },
-  contactAttachLabel: { fontFamily: 'Cinzel', fontSize: Platform.OS === 'android' ? moderateScale(9, 0.3) : moderateScale(10, 0.3), color: 'rgba(200,169,110,0.7)', maxWidth: scale(110) },
+  contactAttachLabel: { fontFamily: 'Cinzel', fontSize: moderateScale(10, 0.3), color: 'rgba(200,169,110,0.7)', maxWidth: scale(110) },
   contactAttachPreview: { flexDirection: 'row', alignItems: 'center', marginHorizontal: scale(16), marginBottom: verticalScale(4), gap: moderateScale(8) },
   contactAttachThumb: { width: scale(52), height: scale(52), borderRadius: moderateScale(8), borderWidth: 1, borderColor: 'rgba(200,169,110,0.3)' },
   contactAttachRemoveBtn: { padding: moderateScale(4) },
@@ -592,5 +593,5 @@ const styles = StyleSheet.create({
   contactActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: scale(16), paddingTop: verticalScale(8), paddingBottom: verticalScale(16) },
   contactBackBtn: { paddingVertical: moderateScale(10) },
   contactSendBtn: { backgroundColor: '#C8860A', borderRadius: moderateScale(10), paddingHorizontal: scale(24), paddingVertical: moderateScale(10) },
-  contactSendText: { fontFamily: 'Cinzel-Bold', fontSize: Platform.OS === 'android' ? moderateScale(11, 0.3) : moderateScale(13, 0.3), color: '#0D0A05', letterSpacing: 0.5 },
+  contactSendText: { fontFamily: 'Cinzel-Bold', fontSize: moderateScale(13, 0.3), color: '#0D0A05', letterSpacing: 0.5 },
 });
