@@ -206,7 +206,7 @@
       <span class="logo-icon">🥃</span>
     </div>
     <h1>Politique de Confidentialité</h1>
-    <p class="date">Dernière mise à jour : 31 août 2026</p>
+    <p class="date">Dernière mise à jour : 14 octobre 2026</p>
   </header>
 
   <div class="intro-box">
@@ -290,9 +290,15 @@
 
     <div class="card">
       <div class="card-title">Anthropic Claude & Tavily</div>
-      <p>Utilisés pour la recherche intelligente de boissons par nom (phonétique, partiel, ou en cas de faute de frappe). La requête est traitée côté serveur — aucune clé de ces services n'est présente dans l'application : Tavily effectue une recherche web sur le nom fourni, puis Claude (Anthropic) analyse les résultats pour identifier la boisson réelle. Aucune donnée personnelle identifiable n'est transmise, uniquement le texte de recherche saisi.</p>
+      <p>Utilisés pour la recherche intelligente de boissons par nom (phonétique, partiel, ou en cas de faute de frappe). La requête est traitée côté serveur — aucune clé de ces services n'est présente dans l'application : Tavily effectue une recherche web sur le nom fourni, puis Claude (Anthropic) analyse les résultats pour identifier la boisson réelle. Aucune donnée personnelle identifiable n'est transmise, uniquement le texte de recherche saisi. Lorsque la reconnaissance automatique de l'étiquette échoue, la photo de l'étiquette peut également être transmise à Claude (Anthropic) pour en lire le nom du produit.</p>
       <p style="margin-top: 8px;">Ces services ne sont pas utilisés comme assistant conversationnel. Ils servent uniquement à identifier des bières, whiskys et rhums réels malgré une faute de frappe ou un nom incomplet. Lorsqu'une boisson authentique est sélectionnée par l'utilisateur et qu'elle n'existe pas encore dans La Taverne, cette seule référence peut être ajoutée au catalogue partagé. Ils ne créent jamais de boissons fictives.</p>
       <p class="card-meta">Politiques : anthropic.com/legal/privacy · tavily.com/privacy</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Voyage AI</div>
+      <p>Utilisé pour la reconnaissance locale d'une étiquette déjà présente dans le catalogue, à partir d'une photo. La photo est transformée en empreinte numérique (embedding) comparée à celles déjà enregistrées, afin de retrouver automatiquement une boisson déjà ajoutée par un autre utilisateur. Aucune photo n'est stockée par Voyage AI au-delà du traitement.</p>
+      <p class="card-meta">Politique : voyageai.com/privacy</p>
     </div>
 
     <div class="card">
@@ -394,7 +400,7 @@
   </section>
 
   <footer>
-    <p>La Taverne · Politique de confidentialité · Version 1.2 · 2026</p>
+    <p>La Taverne · Politique de confidentialité · Version 1.3 · 2026</p>
     <p style="margin-top: 4px;">Cette politique peut être mise à jour. La date de révision figure en haut du document.</p>
     <nav class="legal-nav">
       <a href="cgu.html">Conditions Générales d'Utilisation</a>
